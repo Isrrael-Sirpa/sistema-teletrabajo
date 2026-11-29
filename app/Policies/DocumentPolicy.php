@@ -129,9 +129,15 @@ class DocumentPolicy
         }
 
         if ($user->hasRole(RoleName::SECRETARY->value)) {
+            $canSendWithoutAuthorization = $this->delegations->can(
+                $user,
+                PermissionName::DOCUMENTS_SEND,
+                (int) $document->origin_unit_id,
+            );
+
             return $document->created_by === $user->getKey()
                 && $document->origin_unit_id === $user->organizational_unit_id
-                && ($document->authorization_status === null || in_array($document->authorization_status, [
+                && ($canSendWithoutAuthorization || $document->authorization_status === null || in_array($document->authorization_status, [
                     OutgoingAuthorizationStatus::NOT_REQUIRED,
                     OutgoingAuthorizationStatus::APPROVED,
                 ], true));

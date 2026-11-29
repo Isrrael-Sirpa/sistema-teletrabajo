@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['document_type_id', 'year', 'last_number'])]
+#[Fillable(['origin_unit_id', 'document_type_id', 'year', 'last_number'])]
 class DocumentCounter extends Model
 {
     protected $table = 'contadores_documentos';

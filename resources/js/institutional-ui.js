@@ -60,6 +60,20 @@ export function mountPasswordToggle(button, input) {
 }
 
 export function mountUserRoleUnits(form) {
+    const academicTitle = form.querySelector('[data-academic-title-select]');
+    const academicTitleOther = form.querySelector('[data-academic-title-other]');
+    const academicTitleOtherInput = academicTitleOther?.querySelector('input');
+    if (academicTitle && academicTitleOther && academicTitleOtherInput) {
+        const syncAcademicTitle = () => {
+            const custom = academicTitle.value === '__other__';
+            academicTitleOther.hidden = ! custom;
+            academicTitleOtherInput.required = custom;
+            if (! custom) academicTitleOtherInput.value = '';
+        };
+        academicTitle.addEventListener('change', syncAcademicTitle);
+        syncAcademicTitle();
+    }
+
     const role = form.querySelector('[data-role-select]');
     const unit = form.querySelector('[data-unit-select]');
     const section = form.querySelector('[data-unit-section]');

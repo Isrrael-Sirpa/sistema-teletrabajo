@@ -33,7 +33,7 @@ class DocumentRecipientManagementTest extends TestCase
         ]);
     }
 
-    public function test_creator_can_add_same_origin_unit_without_sending_document(): void
+    public function test_creator_cannot_add_same_origin_unit_as_recipient(): void
     {
         $career = $this->career('Ingeniería de Sistemas', 'SIS');
         $creator = $this->userWithRole(RoleName::SECRETARY, $career);
@@ -44,25 +44,10 @@ class DocumentRecipientManagementTest extends TestCase
             'unit_id' => $career->id,
             'requires_response' => true,
             'lock_version' => 0,
-        ])->assertRedirect()->assertSessionHas('status');
+        ])->assertSessionHasErrors('recipient');
 
-        $recipient = DocumentRecipient::query()->sole();
-        $document->refresh();
-
-        $this->assertSame($career->id, $recipient->unit_id);
-        $this->assertNull($recipient->user_id);
-        $this->assertTrue($recipient->requires_response);
-        $this->assertSame(DocumentRecipientStatus::PREPARED, $recipient->status);
-        $this->assertSame(DocumentStatus::DRAFT, $document->general_status);
-        $this->assertNull($document->code);
-        $this->assertNull($document->sent_at);
-        $this->assertSame(1, $document->lock_version);
-        $this->assertDatabaseCount('notificaciones', 0);
-        $this->assertDatabaseHas('eventos_documentos', [
-            'document_id' => $document->id,
-            'event_type' => 'recipient_added',
-            'actor_id' => $creator->id,
-        ]);
+        $this->assertDatabaseCount('destinatarios_documentos', 0);
+        $this->assertSame(0, $document->fresh()->lock_version);
     }
 
     public function test_creator_can_add_person_and_unit_is_derived_from_that_user(): void
@@ -179,17 +164,16 @@ class DocumentRecipientManagementTest extends TestCase
         $person = $this->userWithRole(RoleName::SECRETARY, $secondCareer);
         $document = $this->draft($creator, $origin);
 
-        $this->actingAs($creator)->post(route('documents.recipients.store', $document), $this->unitPayload($origin, true, 0))->assertRedirect();
-        $this->actingAs($creator)->post(route('documents.recipients.store', $document), $this->unitPayload($secondCareer, true, 1))->assertRedirect();
-        $this->actingAs($creator)->post(route('documents.recipients.store', $document), $this->unitPayload($kardex, false, 2))->assertRedirect();
+        $this->actingAs($creator)->post(route('documents.recipients.store', $document), $this->unitPayload($secondCareer, true, 0))->assertRedirect();
+        $this->actingAs($creator)->post(route('documents.recipients.store', $document), $this->unitPayload($kardex, false, 1))->assertRedirect();
         $this->actingAs($creator)->post(route('documents.recipients.store', $document), [
             'recipient_type' => 'person',
             'user_id' => $person->id,
             'requires_response' => false,
-            'lock_version' => 3,
+            'lock_version' => 2,
         ])->assertRedirect();
 
-        $this->assertDatabaseCount('destinatarios_documentos', 4);
+        $this->assertDatabaseCount('destinatarios_documentos', 3);
         $this->assertDatabaseHas('destinatarios_documentos', [
             'document_id' => $document->id,
             'unit_id' => $kardex->id,
@@ -197,7 +181,7 @@ class DocumentRecipientManagementTest extends TestCase
             'requires_response' => false,
             'status' => 'prepared',
         ]);
-        $this->assertSame(4, $document->fresh()->lock_version);
+        $this->assertSame(3, $document->fresh()->lock_version);
     }
 
     public function test_inactive_unit_and_faculty_are_rejected_as_destinations(): void
@@ -269,10 +253,10 @@ class DocumentRecipientManagementTest extends TestCase
         $this->actingAs($coAdministrator)->post(
             route('documents.recipients.store', $document),
             $this->unitPayload($targetB, false, 1),
-        )->assertRedirect();
+        )->assertForbidden();
 
-        $this->assertDatabaseCount('destinatarios_documentos', 2);
-        $this->assertSame(2, $document->fresh()->lock_version);
+        $this->assertDatabaseCount('destinatarios_documentos', 1);
+        $this->assertSame(1, $document->fresh()->lock_version);
     }
 
     public function test_duplicate_unit_and_person_targets_are_rejected_without_incrementing_version(): void
@@ -313,11 +297,12 @@ class DocumentRecipientManagementTest extends TestCase
     public function test_creator_can_soft_remove_and_safely_readd_a_prepared_recipient(): void
     {
         $career = $this->career('Ingeniería Biomédica', 'BIO');
+        $target = $this->career('Destino Biomédica', 'DBI');
         $creator = $this->userWithRole(RoleName::SECRETARY, $career);
         $document = $this->draft($creator, $career);
         $this->actingAs($creator)->post(
             route('documents.recipients.store', $document),
-            $this->unitPayload($career, true, 0),
+            $this->unitPayload($target, true, 0),
         )->assertRedirect();
         $recipient = DocumentRecipient::query()->sole();
 
@@ -336,7 +321,7 @@ class DocumentRecipientManagementTest extends TestCase
 
         $this->actingAs($creator)->post(
             route('documents.recipients.store', $document),
-            $this->unitPayload($career, false, 2),
+            $this->unitPayload($target, false, 2),
         )->assertRedirect();
 
         $restored = DocumentRecipient::query()->sole();
@@ -348,7 +333,7 @@ class DocumentRecipientManagementTest extends TestCase
 
         $this->actingAs($creator)->post(
             route('documents.recipients.store', $document),
-            $this->unitPayload($career, true, 3),
+            $this->unitPayload($target, true, 3),
         )->assertSessionHasErrors('recipient');
 
         $this->assertSame(1, DocumentRecipient::withTrashed()->count());
@@ -402,7 +387,7 @@ class DocumentRecipientManagementTest extends TestCase
         $this->actingAs($creator)->get(route('documents.show', $document))
             ->assertOk()
             ->assertSee('data-multi-career-form', false)
-            ->assertSee('Buscar carrera o Kardex')
+            ->assertSee('Buscar unidad o carrera')
             ->assertSee($origin->name)
             ->assertSee($second->name)
             ->assertSee('Ya es destinatario principal')

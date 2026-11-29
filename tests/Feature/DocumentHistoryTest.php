@@ -329,7 +329,7 @@ class DocumentHistoryTest extends TestCase
     private function documentData(string $subject): array
     {
         return [
-            'document_type_id' => DocumentType::query()->where('code', 'informe')->sole()->id,
+            'document_type_id' => DocumentType::query()->where('code', 'correspondencia')->sole()->id,
             'subject' => $subject,
             'description' => null,
             'priority' => DocumentPriority::NORMAL->value,
@@ -341,7 +341,7 @@ class DocumentHistoryTest extends TestCase
     private function draft(User $creator, OrganizationalUnit $origin): Document
     {
         return Document::query()->create([
-            'document_type_id' => DocumentType::query()->where('code', 'informe')->sole()->id,
+            'document_type_id' => DocumentType::query()->where('code', 'correspondencia')->sole()->id,
             'origin_unit_id' => $origin->id,
             'created_by' => $creator->id,
             'subject' => 'Historial '.Str::random(8),

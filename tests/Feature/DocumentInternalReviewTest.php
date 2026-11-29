@@ -87,7 +87,7 @@ class DocumentInternalReviewTest extends TestCase
 
         $task = $careerRecipient->reviewTasks()->where('assigned_to', $secretary->id)->sole();
         $this->actingAs($secretary)->get(route('reviews.mine'))->assertOk()
-            ->assertSee('Mis tareas')->assertSee('Verificar fechas.')->assertDontSee('Verificar firmas.');
+            ->assertSee('Revisiones asignadas')->assertSee('Verificar fechas.')->assertDontSee('Verificar firmas.');
         $this->get(route('documents.show', $document))->assertOk()
             ->assertSee('Entregar revisión')->assertDontSee('Verificar registro académico.');
         $this->get(route('documents.files.download', [$document, $file]))->assertOk();

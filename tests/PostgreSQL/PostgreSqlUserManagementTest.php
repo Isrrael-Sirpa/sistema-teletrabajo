@@ -88,17 +88,17 @@ class PostgreSqlUserManagementTest extends TestCase
         );
     }
 
-    public function test_global_roles_are_persisted_without_an_organizational_unit(): void
+    public function test_faculty_authority_is_persisted_with_dean_or_vice_dean_office(): void
     {
-        $career = $this->createCareer('Carrera PostgreSQL Tres', 'PGT');
+        $deanOffice = OrganizationalUnit::query()->where('type', OrganizationalUnitType::DEAN_OFFICE)->sole();
         $administrator = $this->userWithRole(RoleName::ADMINISTRATOR);
 
         $coAdministrator = app(UserManagementService::class)->create($administrator, [
-            ...$this->payload(RoleName::CO_ADMINISTRATOR, $career, 'coadmin-global'),
-            'organizational_unit_id' => $career->id,
+            ...$this->payload(RoleName::CO_ADMINISTRATOR, $deanOffice, 'autoridad-facultativa'),
+            'organizational_unit_id' => $deanOffice->id,
         ]);
 
-        $this->assertNull($coAdministrator->organizational_unit_id);
+        $this->assertSame($deanOffice->id, $coAdministrator->organizational_unit_id);
         $this->assertTrue($coAdministrator->hasRole(RoleName::CO_ADMINISTRATOR->value));
     }
 

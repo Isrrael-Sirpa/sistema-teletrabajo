@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\AcademicTitle;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\OrganizationalUnit;
@@ -33,7 +32,8 @@ class StoreUserRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:255'],
-            'academic_title' => ['nullable', Rule::enum(AcademicTitle::class)],
+            'academic_title' => ['nullable', 'string', 'max:40'],
+            'academic_title_other' => ['nullable', 'string', 'max:40'],
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'confirmed', InstitutionalPassword::rule()],
             'role' => ['required', Rule::enum(RoleName::class), Rule::in($allowedRoles)],
@@ -56,6 +56,10 @@ class StoreUserRequest extends FormRequest
             if ($role?->requiresUnit() === true && ! $this->filled('organizational_unit_id')) {
                 $validator->errors()->add('organizational_unit_id', 'Seleccione una unidad para este rol.');
             }
+
+            if ($this->boolean('academic_title_is_custom') && ! $this->filled('academic_title')) {
+                $validator->errors()->add('academic_title_other', 'Especifique el título que desea usar.');
+            }
         }];
     }
 
@@ -72,7 +76,7 @@ class StoreUserRequest extends FormRequest
             'email.max' => 'El correo electrónico no puede superar los 255 caracteres.',
             'password.required' => 'Ingrese una contraseña inicial.',
             'password.confirmed' => 'La confirmación de la contraseña no coincide.',
-            'password.min' => 'La contraseña debe tener al menos 12 caracteres.',
+            'password.min' => 'La contraseña debe tener al menos 8 caracteres.',
             'password.letters' => 'La contraseña debe contener letras.',
             'password.mixed' => 'La contraseña debe contener mayúsculas y minúsculas.',
             'password.numbers' => 'La contraseña debe contener números.',
@@ -83,14 +87,19 @@ class StoreUserRequest extends FormRequest
             'role.enum' => 'El rol seleccionado no es válido.',
             'role.in' => 'No está autorizado para asignar el rol seleccionado.',
             'organizational_unit_id.exists' => 'La unidad seleccionada no existe.',
+            'academic_title.max' => 'El título no puede superar los 40 caracteres.',
         ];
     }
 
     protected function prepareForValidation(): void
     {
+        $selectedTitle = trim((string) $this->input('academic_title'));
+        $isCustomTitle = $selectedTitle === '__other__';
         $this->merge([
             'name' => Str::squish((string) $this->input('name')),
             'email' => Str::lower(trim((string) $this->input('email'))),
+            'academic_title' => $isCustomTitle ? Str::squish((string) $this->input('academic_title_other')) : ($selectedTitle ?: null),
+            'academic_title_is_custom' => $isCustomTitle,
             'organizational_unit_id' => $this->filled('organizational_unit_id')
                 ? $this->input('organizational_unit_id')
                 : null,

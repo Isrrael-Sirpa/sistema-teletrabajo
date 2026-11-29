@@ -108,6 +108,7 @@ class UserController extends Controller
             ...$this->formData($request->user()),
             'user' => $user,
             'isSelf' => $request->user()->is($user),
+            'canResetPasswords' => $request->user()->hasRole(RoleName::ADMINISTRATOR->value),
         ]);
     }
 
@@ -173,7 +174,13 @@ class UserController extends Controller
         return [
             'roles' => $this->users->allowedRolesFor($actor),
             'statuses' => UserStatus::cases(),
-            'academicTitles' => AcademicTitle::cases(),
+            'academicTitles' => collect(AcademicTitle::cases())
+                ->map(fn (AcademicTitle $title): string => $title->value)
+                ->merge(User::query()->whereNotNull('academic_title')->pluck('academic_title'))
+                ->filter()
+                ->unique()
+                ->sort()
+                ->values(),
             'units' => $units,
         ];
     }

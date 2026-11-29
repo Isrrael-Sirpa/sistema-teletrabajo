@@ -469,11 +469,13 @@
         @if ($canManageRecipients)
             <div class="mt-6 border-t border-slate-200 pt-6">
                 <h3 class="text-base font-bold text-slate-950">Destinatarios principales</h3>
-                <p class="mt-1 text-sm text-slate-600">Seleccione las carreras o Kardex que deben responder al documento. Cada unidad lo recibirá a través de su responsable.</p>
+                <p class="mt-1 text-sm text-slate-600">Seleccione las unidades o carreras que deben responder al documento. Cada unidad lo recibirá a través de su responsable.</p>
                 <form method="POST" action="{{ route('documents.recipients.store', $document) }}" data-multi-career-form class="mt-4 rounded-xl border border-blue-200 bg-blue-50/40 p-4">
                     @csrf
+                    <input type="hidden" name="recipient_type" value="unit">
+                    <input type="hidden" name="requires_response" value="1">
                     <input type="hidden" name="lock_version" value="{{ $document->lock_version }}" data-multi-career-lock-version>
-                    <label for="career_search" class="block text-sm font-bold text-slate-800">Buscar carrera o Kardex</label>
+                    <label for="career_search" class="block text-sm font-bold text-slate-800">Buscar unidad o carrera</label>
                     <input id="career_search" type="search" data-career-search placeholder="Escriba el nombre o la sigla" class="mt-2 block min-h-11 w-full rounded-lg border-slate-300 shadow-sm focus:border-blue-600 focus:ring-blue-600">
                     <fieldset class="mt-4">
                         <legend class="sr-only">Unidades destinatarias principales</legend>
@@ -481,7 +483,7 @@
                             @foreach ($recipientUnits as $unit)
                                 @php $existingUnitRecipient = $document->recipients->first(fn ($recipient) => $recipient->user_id === null && $recipient->unit_id === $unit->id); @endphp
                                 <label data-career-option class="flex min-h-12 items-start gap-3 rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 {{ $existingUnitRecipient ? 'opacity-70' : 'cursor-pointer hover:border-blue-500' }}">
-                                    <input type="checkbox" data-career-choice data-career-name="{{ $unit->name }}" value="{{ $unit->id }}" @checked($existingUnitRecipient) @disabled($existingUnitRecipient) class="mt-0.5 rounded border-slate-300 text-blue-700 focus:ring-blue-600">
+                                    <input type="checkbox" name="unit_ids[]" data-career-choice data-career-name="{{ $unit->name }}" value="{{ $unit->id }}" @checked($existingUnitRecipient) @disabled($existingUnitRecipient) class="mt-0.5 rounded border-slate-300 text-blue-700 focus:ring-blue-600">
                                     <span><span class="font-bold">{{ $unit->acronym }}</span> · {{ $unit->name }}@if ($existingUnitRecipient)<span class="block text-xs text-slate-600">{{ $existingUnitRecipient->requires_response ? 'Ya es destinatario principal' : 'Ya está como copia; cambie su finalidad arriba' }}</span>@endif</span>
                                 </label>
                             @endforeach
@@ -787,8 +789,8 @@
         @endif
     @endif
 
-    @if ($isDraft && $document->authorization_status !== App\Enums\OutgoingAuthorizationStatus::NOT_REQUIRED)
-        <section class="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:p-7" aria-labelledby="authorization-title">
+    @if ($isDraft && $document->authorization_status !== App\Enums\OutgoingAuthorizationStatus::NOT_REQUIRED && ! $canSendWithoutAuthorization)
+        <section data-recipient-authorization class="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:p-7" aria-labelledby="authorization-title">
             <h2 id="authorization-title" class="text-lg font-bold text-amber-950">Autorización de salida</h2>
             <p class="mt-2 text-sm text-amber-900">Estado: <strong>{{ $document->authorization_status->label() }}</strong></p>
 
@@ -842,7 +844,7 @@
     @can('send', $document)
         <section class="mt-6 rounded-2xl border border-blue-200 bg-blue-50 p-5 sm:p-7" aria-labelledby="send-title">
             <h2 id="send-title" class="text-lg font-bold text-blue-950">Listo para enviar</h2>
-            <p class="mt-2 text-sm leading-6 text-blue-900">Revise el resumen antes de enviar. Los destinatarios y archivos quedarán inmutables en esta entrega.</p>
+            <p class="mt-2 text-sm leading-6 text-blue-900">{{ $canSendWithoutAuthorization ? 'Cuenta con una delegación temporal activa para enviar sin solicitar autorización previa. Revise el resumen antes de enviar.' : 'Revise el resumen antes de enviar. Los destinatarios y archivos quedarán inmutables en esta entrega.' }}</p>
             <dl data-recipient-send-summary class="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
                 <div><dt class="font-bold text-blue-950">Origen</dt><dd class="text-blue-900">{{ $document->originUnit->name }}</dd></div>
                 @if($document->documentType->uses_correlative)<div><dt class="font-bold text-blue-950">Cite reservado</dt><dd class="text-blue-900">{{ $document->code ?? 'Pendiente de reserva' }}</dd></div>@endif

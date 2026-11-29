@@ -73,7 +73,7 @@
                     @forelse ($users as $user)
                         <tr role="row">
                             <td role="cell" data-label="Usuario" class="px-5 py-4">
-                                <a href="{{ route('users.show', $user) }}" class="font-semibold text-blue-800 underline-offset-4 hover:underline">{{ $user->name }}</a>
+                                <a href="{{ route('users.show', $user) }}" class="font-semibold text-blue-800 underline-offset-4 hover:underline">{{ filled($user->academic_title) ? $user->academic_title.' ' : '' }}{{ $user->name }}</a>
                                 <p class="mt-1 break-all text-sm text-slate-600">{{ $user->email }}</p>
                             </td>
                             <td role="cell" data-label="Rol" class="px-5 py-4 text-sm text-slate-700">{{ $user->roleName()?->label() ?? 'Sin rol' }}</td>

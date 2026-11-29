@@ -48,7 +48,7 @@ class CorrelativeReservationService
             $reservedAt = now();
             $year = $reservedAt->year;
             DocumentCounter::query()->insertOrIgnore([
-                'origin_unit_id' => null,
+                'origin_unit_id' => $actor->organizational_unit_id,
                 'document_type_id' => $type->getKey(),
                 'year' => $year,
                 'last_number' => 0,
@@ -56,10 +56,17 @@ class CorrelativeReservationService
                 'updated_at' => $reservedAt,
             ]);
             $counter = DocumentCounter::query()
+                ->where('origin_unit_id', $actor->organizational_unit_id)
                 ->where('document_type_id', $type->getKey())
                 ->where('year', $year)
                 ->lockForUpdate()
                 ->sole();
+            $historicalLastNumber = (int) (Document::query()
+                ->where('origin_unit_id', $actor->organizational_unit_id)
+                ->where('document_type_id', $type->getKey())
+                ->where('correlative_year', $year)
+                ->max('correlative_number') ?? 0);
+            $counter->last_number = max($counter->last_number, $historicalLastNumber);
             $number = ++$counter->last_number;
             $counter->save();
 
@@ -77,7 +84,7 @@ class CorrelativeReservationService
                 'document_type_id' => $type->getKey(),
                 'origin_unit_id' => $actor->organizational_unit_id,
                 'created_by' => $actor->getKey(),
-                'subject' => 'Pendiente de redacción',
+                'subject' => '',
                 'general_status' => DocumentStatus::DRAFT,
                 'authorization_status' => OutgoingAuthorizationStatus::NOT_REQUESTED,
                 'priority' => DocumentPriority::NORMAL,

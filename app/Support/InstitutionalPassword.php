@@ -8,7 +8,7 @@ final class InstitutionalPassword
 {
     public static function rule(): Password
     {
-        return Password::min(12)
+        return Password::min(8)
             ->letters()
             ->mixedCase()
             ->numbers()

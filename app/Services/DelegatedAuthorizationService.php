@@ -16,6 +16,7 @@ class DelegatedAuthorizationService
     public function can(User $user, string|PermissionName $permission, int $unitId, bool $lock = false): bool
     {
         $value = $permission instanceof PermissionName ? $permission->value : $permission;
+        $acceptedValues = $this->acceptedPermissionValues($value);
 
         if (! CareerHeadDelegationCatalog::contains($value)
             || $user->status !== UserStatus::ACTIVE
@@ -29,7 +30,7 @@ class DelegatedAuthorizationService
             ->where('delegate_user_id', $user->getKey())
             ->where('organizational_unit_id', $unitId)
             ->whereHas('permissions', fn (Builder $permissions) => $permissions
-                ->where('name', $value)
+                ->whereIn('name', $acceptedValues)
                 ->where('guard_name', 'web'));
 
         if ($lock) {
@@ -48,6 +49,7 @@ class DelegatedAuthorizationService
     public function unitIdsFor(User $user, string|PermissionName $permission): Collection
     {
         $value = $permission instanceof PermissionName ? $permission->value : $permission;
+        $acceptedValues = $this->acceptedPermissionValues($value);
 
         if (! CareerHeadDelegationCatalog::contains($value)
             || $user->status !== UserStatus::ACTIVE
@@ -64,12 +66,34 @@ class DelegatedAuthorizationService
             ->where('delegate_user_id', $user->getKey())
             ->where('organizational_unit_id', $user->organizational_unit_id)
             ->whereHas('permissions', fn (Builder $permissions) => $permissions
-                ->where('name', $value)
+                ->whereIn('name', $acceptedValues)
                 ->where('guard_name', 'web'))
             ->pluck('organizational_unit_id')
             ->map(fn ($id): int => (int) $id)
             ->unique()
             ->values();
+    }
+
+    /** @return array<int, string> */
+    private function acceptedPermissionValues(string $value): array
+    {
+        if ($value === PermissionName::USERS_VIEW->value) {
+            return [
+                PermissionName::USERS_VIEW->value,
+                PermissionName::USERS_CREATE->value,
+                PermissionName::USERS_UPDATE->value,
+                PermissionName::USERS_ACTIVATE->value,
+                PermissionName::USERS_DEACTIVATE->value,
+                PermissionName::USERS_RESET_PASSWORD->value,
+                PermissionName::USERS_ASSIGN_ROLES->value,
+            ];
+        }
+
+        if ($value === PermissionName::USERS_ASSIGN_ROLES->value) {
+            return [PermissionName::USERS_ASSIGN_ROLES->value, PermissionName::USERS_CREATE->value];
+        }
+
+        return [$value];
     }
 
     /** @return Collection<int, TemporaryDelegation> */

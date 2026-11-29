@@ -7,6 +7,7 @@ use App\Enums\DocumentConfidentiality;
 use App\Enums\DocumentPriority;
 use App\Enums\DocumentRecipientStatus;
 use App\Enums\DocumentStatus;
+use App\Enums\PermissionName;
 use App\Http\Requests\SearchDocumentsRequest;
 use App\Http\Requests\StoreDocumentRequest;
 use App\Http\Requests\UpdateDocumentRequest;
@@ -24,6 +25,7 @@ use App\Services\DocumentReviewService;
 use App\Services\DocumentSearchService;
 use App\Services\DocumentWorkflowService;
 use App\Services\DocumentWorkQueryService;
+use App\Services\DelegatedAuthorizationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -83,7 +85,7 @@ class DocumentController extends Controller
         ));
     }
 
-    public function show(Request $request, Document $document, DocumentReviewService $reviews, DocumentWorkflowService $workflow): View
+    public function show(Request $request, Document $document, DocumentReviewService $reviews, DocumentWorkflowService $workflow, DelegatedAuthorizationService $delegations): View
     {
         Gate::authorize('view', $document);
         $actor = $request->user();
@@ -185,6 +187,11 @@ class DocumentController extends Controller
         $correlativePreview = $document->general_status === DocumentStatus::DRAFT
             ? $workflow->previewCode($document)
             : null;
+        $canSendWithoutAuthorization = $delegations->can(
+            $actor,
+            PermissionName::DOCUMENTS_SEND,
+            (int) $document->origin_unit_id,
+        );
 
         return view('documents.show', compact(
             'document',
@@ -207,6 +214,7 @@ class DocumentController extends Controller
             'taskOnly',
             'history',
             'correlativePreview',
+            'canSendWithoutAuthorization',
         ));
     }
 

@@ -3,6 +3,7 @@
 @php
     $viewer = auth()->user();
     $role = $viewer->roleName();
+    $profileSubtitle = $role === App\Enums\RoleName::ADMINISTRATOR ? $role->label() : $viewer->institutionalPosition();
     $activeCareer = $careerUnit ?? ($role?->requiresUnit() ? $viewer->organizationalUnit : null);
     $navigationUnreadCount = $unreadNotificationCount ?? $viewer->unreadNotifications()->count();
     $moduleTitle = $title ? str($title)->before(' — ')->toString() : 'Inicio';
@@ -57,9 +58,9 @@
                     <p class="ft-nav-label">ACTIVIDADES</p>
                     <x-ui.nav-link :href="route('activities.index')" icon="list" :active="request()->routeIs('activities.*')">Actividades de unidad</x-ui.nav-link>
                 @endcan
-                @if($viewer->can('users.view') || $viewer->can('units.view') || $viewer->can('document_types.view') || $viewer->canAny(['delegations.manage_global', 'delegations.manage_unit']))
+                @if(Gate::allows('viewAny', App\Models\User::class) || $viewer->can('units.view') || $viewer->can('document_types.view') || $viewer->canAny(['delegations.manage_global', 'delegations.manage_unit']))
                     <p class="ft-nav-label">GESTIÓN</p>
-                    @can('users.view')<x-ui.nav-link :href="route('users.index')" icon="users" :active="request()->routeIs('users.*')">Usuarios</x-ui.nav-link>@endcan
+                    @can('viewAny', App\Models\User::class)<x-ui.nav-link :href="route('users.index')" icon="users" :active="request()->routeIs('users.*')">Usuarios</x-ui.nav-link>@endcan
                     @can('units.view')<x-ui.nav-link :href="route('units.index')" icon="building" :active="request()->routeIs('units.*')">Carreras y unidades</x-ui.nav-link>@endcan
                     @can('document_types.view')<x-ui.nav-link :href="route('document-types.index')" icon="list" :active="request()->routeIs('document-types.*')">Tipos documentales</x-ui.nav-link>@endcan
                     @canany(['delegations.manage_global', 'delegations.manage_unit'])<x-ui.nav-link :href="route('delegations.index')" icon="calendar" :active="request()->routeIs('delegations.*')">Delegaciones</x-ui.nav-link>@endcanany
@@ -102,7 +103,7 @@
                     <details class="relative" data-profile-menu>
                         <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-1.5 hover:bg-slate-100 sm:gap-3">
                             <span class="grid h-9 w-9 place-items-center rounded-full bg-institutional-100 text-sm font-bold text-institutional-900" aria-hidden="true">{{ mb_strtoupper(mb_substr($viewer->name, 0, 1)) }}</span>
-                            <span class="hidden max-w-52 text-left sm:block"><span class="block truncate text-xs font-bold text-slate-900">{{ $viewer->displayName() }}</span><span class="block truncate text-xs text-slate-600">{{ $viewer->institutionalPosition() }}</span></span>
+                            <span class="hidden max-w-52 text-left sm:block"><span class="block truncate text-xs font-bold text-slate-900">{{ $viewer->displayName() }}</span><span class="block truncate text-xs text-slate-600">{{ $profileSubtitle }}</span></span>
                             <span class="sr-only">Menú de {{ $viewer->name }}</span>
                         </summary>
                         <div class="absolute right-0 z-50 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">

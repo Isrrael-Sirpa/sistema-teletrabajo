@@ -35,10 +35,20 @@ class CorrelativeControlController extends Controller
 
         abort_if(filled($filters['document_type'] ?? null) && $selectedType === null, 422);
 
-        $lastNumber = $selectedType === null ? 0 : (int) (DocumentCounter::query()
-            ->where('document_type_id', $selectedType->id)
-            ->where('year', $year)
-            ->value('last_number') ?? 0);
+        $lastNumber = 0;
+        if ($selectedType !== null) {
+            $counterLastNumber = (int) (DocumentCounter::query()
+                ->where('origin_unit_id', $user->organizational_unit_id)
+                ->where('document_type_id', $selectedType->id)
+                ->where('year', $year)
+                ->value('last_number') ?? 0);
+            $historicalLastNumber = (int) (Document::query()
+                ->where('origin_unit_id', $user->organizational_unit_id)
+                ->where('document_type_id', $selectedType->id)
+                ->where('correlative_year', $year)
+                ->max('correlative_number') ?? 0);
+            $lastNumber = max($counterLastNumber, $historicalLastNumber);
+        }
         $totalNumbers = max(1, $lastNumber + 1);
         $perPage = 120;
         $page = min((int) ($filters['page'] ?? 1), max(1, (int) ceil($totalNumbers / $perPage)));
@@ -49,6 +59,7 @@ class CorrelativeControlController extends Controller
             ? collect()
             : Document::query()
                 ->with(['originUnit', 'correlativeReserver.organizationalUnit'])
+                ->where('origin_unit_id', $user->organizational_unit_id)
                 ->where('document_type_id', $selectedType->id)
                 ->where('correlative_year', $year)
                 ->whereNotNull('correlative_number')
@@ -69,6 +80,7 @@ class CorrelativeControlController extends Controller
         });
 
         $pendingReservation = $selectedType === null ? null : Document::query()
+            ->where('origin_unit_id', $user->organizational_unit_id)
             ->where('created_by', $user->getKey())
             ->where('document_type_id', $selectedType->getKey())
             ->whereNotNull('correlative_number')
@@ -77,7 +89,7 @@ class CorrelativeControlController extends Controller
             ->first();
 
         $paginator = new LengthAwarePaginator($numbers, $totalNumbers, $perPage, $page, [
-            'path' => route('correlatives.index'),
+            'path' => route('correlatives.index', [], false),
             'query' => $request->except('page'),
         ]);
 
@@ -105,7 +117,7 @@ class CorrelativeControlController extends Controller
         $type = DocumentType::query()->where('public_id', $data['document_type'])->firstOrFail();
         $document = $reservations->reserve($user, $type);
 
-        return redirect()->route('documents.show', $document)
-            ->with('status', 'Se reservó el cite '.$document->code.'. Complete el borrador antes de solicitar su autorización o enviarlo.');
+        return redirect()->to(route('documents.edit', ['document' => $document->public_id], false))
+            ->with('status', 'Cite reservado. Complete los datos del documento antes de continuar.');
     }
 }

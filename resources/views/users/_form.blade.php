@@ -4,6 +4,8 @@
     $selectedStatus = old('status', $managedUser?->status->value ?? App\Enums\UserStatus::ACTIVE->value);
     $selectedUnit = old('organizational_unit_id', $managedUser?->organizational_unit_id);
     $requiresUnit = $selectedRole !== '';
+    $selectedAcademicTitle = old('academic_title', $managedUser?->academic_title);
+    $isCustomAcademicTitle = filled($selectedAcademicTitle) && ! collect($academicTitles)->contains($selectedAcademicTitle);
 @endphp
 
 @if ($errors->any())
@@ -24,9 +26,10 @@
     <div class="grid gap-5 sm:grid-cols-[9rem_1fr]">
     <div>
         <label for="academic_title" class="block text-sm font-semibold text-slate-800">Título <span class="font-normal">(opcional)</span></label>
-        <select id="academic_title" name="academic_title" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-950">
+        <select id="academic_title" name="academic_title" data-academic-title-select class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-950">
             <option value="">Sin título</option>
-            @foreach ($academicTitles as $title)<option value="{{ $title->value }}" @selected(old('academic_title', $managedUser?->academic_title) === $title->value)>{{ $title->value }}</option>@endforeach
+            @foreach ($academicTitles as $title)<option value="{{ $title }}" @selected($selectedAcademicTitle === $title)>{{ $title }}</option>@endforeach
+            <option value="__other__" @selected($isCustomAcademicTitle || old('academic_title') === '__other__')>Otro (especificar)</option>
         </select>
     </div>
     <div>
@@ -34,6 +37,10 @@
         <input id="name" name="name" type="text" value="{{ old('name', $managedUser?->name) }}" required maxlength="255" autocomplete="name" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-950 shadow-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20" aria-invalid="{{ $errors->has('name') ? 'true' : 'false' }}" @error('name') aria-describedby="name-error" @enderror>
         @error('name')<p id="name-error" class="ft-field-error">{{ $message }}</p>@enderror
     </div>
+    </div>
+    <div data-academic-title-other @unless($isCustomAcademicTitle || old('academic_title') === '__other__') hidden @endunless class="max-w-sm">
+        <label for="academic_title_other" class="block text-sm font-semibold text-slate-800">Título personalizado</label>
+        <input id="academic_title_other" name="academic_title_other" type="text" maxlength="40" value="{{ old('academic_title_other', $isCustomAcademicTitle ? $selectedAcademicTitle : '') }}" class="mt-2 block min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-950">
     </div>
 
     <div>
@@ -95,12 +102,12 @@
     @if (! $managedUser)
         <fieldset class="rounded-xl border border-slate-200 p-4">
             <legend class="px-1 text-sm font-bold text-slate-800">Contraseña inicial</legend>
-            <p id="password-help" class="mb-4 text-sm text-slate-600">Debe tener al menos 12 caracteres, mayúsculas, minúsculas, números y símbolos.</p>
+            <p id="password-help" class="mb-4 text-sm text-slate-600">Debe tener al menos 8 caracteres, mayúsculas, minúsculas, números y símbolos.</p>
             <div class="grid gap-5 sm:grid-cols-2">
                 <div>
                     <label for="password" class="block text-sm font-semibold text-slate-800">Contraseña</label>
                     <div class="relative mt-2">
-                        <input id="password" name="password" type="password" required minlength="12" autocomplete="new-password" aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}" aria-describedby="password-help{{ $errors->has('password') ? ' password-error' : '' }}" class="block min-h-12 w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-3.5 pr-12 text-base text-slate-950 shadow-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20">
+                        <input id="password" name="password" type="password" required minlength="8" autocomplete="new-password" aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}" aria-describedby="password-help{{ $errors->has('password') ? ' password-error' : '' }}" class="block min-h-12 w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-3.5 pr-12 text-base text-slate-950 shadow-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20">
                         <button type="button" data-password-toggle aria-controls="password" aria-label="Mostrar contraseña" aria-pressed="false" class="absolute inset-y-0 right-0 grid w-12 place-items-center text-slate-600 hover:text-[var(--ft-primary)] focus:outline-none focus:ring-2 focus:ring-blue-600" hidden><span data-password-eye-visible><x-ui.icon name="eye" /></span><span data-password-eye-hidden hidden><x-ui.icon name="eye-off" /></span></button>
                     </div>
                     @error('password')<p id="password-error" class="ft-field-error">{{ $message }}</p>@enderror
@@ -108,7 +115,7 @@
                 <div>
                     <label for="password_confirmation" class="block text-sm font-semibold text-slate-800">Confirmar contraseña</label>
                     <div class="relative mt-2">
-                        <input id="password_confirmation" name="password_confirmation" type="password" required minlength="12" autocomplete="new-password" aria-invalid="{{ $errors->has('password_confirmation') ? 'true' : 'false' }}" @error('password_confirmation') aria-describedby="password-confirmation-error" @enderror class="block min-h-12 w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-3.5 pr-12 text-base text-slate-950 shadow-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20">
+                        <input id="password_confirmation" name="password_confirmation" type="password" required minlength="8" autocomplete="new-password" aria-invalid="{{ $errors->has('password_confirmation') ? 'true' : 'false' }}" @error('password_confirmation') aria-describedby="password-confirmation-error" @enderror class="block min-h-12 w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-3.5 pr-12 text-base text-slate-950 shadow-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20">
                         <button type="button" data-password-toggle aria-controls="password_confirmation" aria-label="Mostrar contraseña" aria-pressed="false" class="absolute inset-y-0 right-0 grid w-12 place-items-center text-slate-600 hover:text-[var(--ft-primary)] focus:outline-none focus:ring-2 focus:ring-blue-600" hidden><span data-password-eye-visible><x-ui.icon name="eye" /></span><span data-password-eye-hidden hidden><x-ui.icon name="eye-off" /></span></button>
                     </div>
                     @error('password_confirmation')<p id="password-confirmation-error" class="ft-field-error">{{ $message }}</p>@enderror
@@ -116,9 +123,7 @@
             </div>
         </fieldset>
     @else
-        <p class="ft-alert ft-alert-info">
-            La contraseña no cambia al guardar este formulario. Utilice la acción separada de restablecimiento cuando sea necesario.
-        </p>
+        <p class="ft-alert ft-alert-info">{{ ($canResetPasswords ?? false) ? 'La contraseña no cambia al guardar este formulario. Utilice la acción separada de restablecimiento cuando sea necesario.' : 'No puede cambiar la contraseña desde este formulario. Para solicitar un cambio, comuníquese con el Departamento de Computación.' }}</p>
     @endif
 </div>
 

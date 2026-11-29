@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\User;
 use Database\Seeders\AuthorizationSeeder;
+use Database\Seeders\InstitutionalStructureSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -19,7 +20,7 @@ class InitialAdministratorCommandTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(AuthorizationSeeder::class);
+        $this->seed([AuthorizationSeeder::class, InstitutionalStructureSeeder::class]);
     }
 
     public function test_command_creates_the_first_administrator_with_secure_normalized_data(): void
@@ -39,7 +40,7 @@ class InitialAdministratorCommandTest extends TestCase
 
         $this->assertSame('Ana Administradora', $administrator->name);
         $this->assertSame(UserStatus::ACTIVE, $administrator->status);
-        $this->assertNull($administrator->organizational_unit_id);
+        $this->assertSame('DCOMP', $administrator->organizationalUnit?->acronym);
         $this->assertTrue($administrator->hasRole(RoleName::ADMINISTRATOR->value));
         $this->assertTrue(Hash::check($password, $administrator->password));
         $this->assertNotSame($password, $administrator->password);

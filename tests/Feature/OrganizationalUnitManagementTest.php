@@ -33,7 +33,7 @@ class OrganizationalUnitManagementTest extends TestCase
 
         $this->assertSame('Facultad de Tecnología', $faculty->name);
         $this->assertSame('Kardex de la Facultad de Tecnología', $kardex->name);
-        $this->assertSame($faculty->id, $kardex->parent_id);
+        $this->assertSame($this->viceDean()->id, $kardex->parent_id);
         $this->assertTrue($faculty->is_active);
         $this->assertTrue($kardex->is_active);
     }
@@ -79,7 +79,7 @@ class OrganizationalUnitManagementTest extends TestCase
         $this->actingAs($coAdministrator)
             ->get(route('units.create'))
             ->assertOk()
-            ->assertSee('Agregar carrera');
+            ->assertSee('Agregar unidad');
     }
 
     public function test_a_user_without_unit_permissions_receives_forbidden(): void
@@ -91,7 +91,7 @@ class OrganizationalUnitManagementTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_an_authorized_user_can_create_a_valid_career_with_normalized_data(): void
+    public function test_an_authorized_user_can_create_a_valid_unit_with_normalized_data(): void
     {
         $administrator = $this->userWithRole(RoleName::ADMINISTRATOR);
 
@@ -99,8 +99,8 @@ class OrganizationalUnitManagementTest extends TestCase
             'name' => '  Carrera de Prueba Institucional  ',
             'acronym' => '  cpi  ',
             'description' => '  Carrera creada para validar el flujo.  ',
-            'type' => OrganizationalUnitType::FACULTY->value,
-            'parent_id' => null,
+            'type' => OrganizationalUnitType::CAREER->value,
+            'parent_id' => $this->viceDean()->id,
             'is_active' => false,
         ]);
 
@@ -109,7 +109,8 @@ class OrganizationalUnitManagementTest extends TestCase
         $response->assertRedirect(route('units.show', $career));
         $this->assertSame('Carrera de Prueba Institucional', $career->name);
         $this->assertSame(OrganizationalUnitType::CAREER, $career->type);
-        $this->assertSame($this->faculty()->id, $career->parent_id);
+        $this->assertSame($this->viceDean()->id, $career->parent_id);
+        $this->assertSame('FT C.CPI.', $career->correlative_prefix);
         $this->assertTrue($career->is_active);
     }
 
@@ -161,7 +162,7 @@ class OrganizationalUnitManagementTest extends TestCase
             ->assertSessionHasErrors('acronym');
     }
 
-    public function test_an_authorized_user_can_edit_a_career_without_changing_its_type_or_parent(): void
+    public function test_an_authorized_user_can_edit_a_unit_without_changing_its_type_or_parent(): void
     {
         $administrator = $this->userWithRole(RoleName::ADMINISTRATOR);
         $career = $this->createCareer('Nombre Inicial', 'INI');
@@ -172,8 +173,6 @@ class OrganizationalUnitManagementTest extends TestCase
                 'name' => 'Nombre Actualizado',
                 'acronym' => 'act',
                 'description' => 'Descripción actualizada.',
-                'type' => OrganizationalUnitType::KARDEX->value,
-                'parent_id' => null,
             ])
             ->assertRedirect(route('units.show', $career));
 
@@ -217,19 +216,33 @@ class OrganizationalUnitManagementTest extends TestCase
         ));
     }
 
-    public function test_faculty_and_kardex_cannot_be_edited_or_deactivated_through_normal_routes(): void
+    public function test_administrator_can_manage_kardex_but_not_the_faculty_root(): void
     {
         $administrator = $this->userWithRole(RoleName::ADMINISTRATOR);
+        $kardex = $this->kardex();
 
-        foreach ([$this->faculty(), $this->kardex()] as $protectedUnit) {
-            $this->actingAs($administrator)
-                ->get(route('units.edit', $protectedUnit))
-                ->assertForbidden();
+        $this->actingAs($administrator)
+            ->get(route('units.edit', $this->faculty()))
+            ->assertForbidden();
 
-            $this->actingAs($administrator)
-                ->patch(route('units.deactivate', $protectedUnit))
-                ->assertForbidden();
-        }
+        $this->actingAs($administrator)
+            ->patch(route('units.deactivate', $this->faculty()))
+            ->assertForbidden();
+
+        $this->actingAs($administrator)
+            ->get(route('units.edit', $kardex))
+            ->assertOk()
+            ->assertSee('Prefijo de correspondencia');
+
+        $this->actingAs($administrator)
+            ->put(route('units.update', $kardex), [
+                'parent_id' => $this->viceDean()->id,
+                'name' => $kardex->name,
+                'acronym' => $kardex->acronym,
+                'correlative_prefix' => 'FT KARDEX.',
+                'description' => $kardex->description,
+            ])
+            ->assertRedirect(route('units.show', $kardex));
 
         $this->assertFalse(Route::has('units.destroy'));
     }
@@ -252,10 +265,15 @@ class OrganizationalUnitManagementTest extends TestCase
         return OrganizationalUnit::query()->where('type', OrganizationalUnitType::KARDEX)->sole();
     }
 
+    private function viceDean(): OrganizationalUnit
+    {
+        return OrganizationalUnit::query()->where('type', OrganizationalUnitType::VICE_DEAN_OFFICE)->sole();
+    }
+
     private function createCareer(string $name, string $acronym, bool $active = true): OrganizationalUnit
     {
         return OrganizationalUnit::query()->create([
-            'parent_id' => $this->faculty()->id,
+            'parent_id' => $this->viceDean()->id,
             'type' => OrganizationalUnitType::CAREER,
             'name' => $name,
             'acronym' => $acronym,

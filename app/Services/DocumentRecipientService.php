@@ -98,6 +98,32 @@ class DocumentRecipientService
     }
 
     /** @param array<string, mixed> $data */
+    public function addMany(User $actor, Document $document, array $data): void
+    {
+        $unitIds = collect($data['unit_ids'] ?? [])
+            ->filter(static fn ($id): bool => is_numeric($id))
+            ->map(static fn ($id): int => (int) $id)
+            ->unique()
+            ->values();
+
+        if ($unitIds->isEmpty()) {
+            throw ValidationException::withMessages(['unit_ids' => 'Seleccione al menos una carrera o unidad.']);
+        }
+
+        DB::transaction(function () use ($actor, $data, $document, $unitIds): void {
+            $version = (int) $data['lock_version'];
+            foreach ($unitIds as $unitId) {
+                $this->add($actor, $document, [
+                    ...$data,
+                    'unit_id' => $unitId,
+                    'lock_version' => $version,
+                ]);
+                $version++;
+            }
+        });
+    }
+
+    /** @param array<string, mixed> $data */
     public function update(User $actor, Document $document, array $data): DocumentRecipient
     {
         Gate::forUser($actor)->authorize('manageRecipients', $document);

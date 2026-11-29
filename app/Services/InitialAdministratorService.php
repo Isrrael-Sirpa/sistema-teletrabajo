@@ -51,7 +51,7 @@ class InitialAdministratorService
             'email.max' => 'El correo electrónico no puede superar los 255 caracteres.',
             'password.required' => 'Ingrese una contraseña inicial.',
             'password.confirmed' => 'La confirmación de la contraseña no coincide.',
-            'password.min' => 'La contraseña debe tener al menos 12 caracteres.',
+            'password.min' => 'La contraseña debe tener al menos 8 caracteres.',
             'password.letters' => 'La contraseña debe contener letras.',
             'password.mixed' => 'La contraseña debe contener mayúsculas y minúsculas.',
             'password.numbers' => 'La contraseña debe contener números.',

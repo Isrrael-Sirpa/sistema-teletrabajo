@@ -21,20 +21,26 @@
     <div class="mt-5 grid gap-6 lg:grid-cols-2">
         <div class="lg:col-span-2">
             <label for="subject" class="block text-sm font-bold text-slate-800">Asunto <span class="text-red-700" aria-hidden="true">*</span></label>
-            <input id="subject" name="subject" type="text" required maxlength="255" value="{{ old('subject', $document->subject ?? '') }}" class="mt-2 block min-h-11 w-full" autocomplete="off" aria-describedby="subject-help @error('subject') subject-error @enderror" @error('subject') aria-invalid="true" @enderror>
-            <p id="subject-help" class="ft-field-help">Resuma el motivo del documento en una frase. Máximo 255 caracteres.</p>
+            <input id="subject" name="subject" type="text" required maxlength="255" value="{{ old('subject', ($document->subject ?? '') === 'Pendiente de redacción' ? '' : ($document->subject ?? '')) }}" placeholder="Ej.: Solicitud de aprobación de materiales" class="mt-2 block min-h-11 w-full" autocomplete="off" aria-describedby="subject-help @error('subject') subject-error @enderror" @error('subject') aria-invalid="true" @enderror>
+            <p id="subject-help" class="ft-field-help">Obligatorio: escriba en una frase el motivo del documento. Ejemplo: Solicitud de aprobación de materiales. Máximo 255 caracteres.</p>
             @error('subject')<p id="subject-error" class="ft-field-error">{{ $message }}</p>@enderror
         </div>
 
         <div>
             <label for="document_type_id" class="block text-sm font-bold text-slate-800">Tipo documental <span class="text-red-700" aria-hidden="true">*</span></label>
-            <select id="document_type_id" name="document_type_id" required class="mt-2 block min-h-11 w-full" aria-describedby="document-type-help @error('document_type_id') document-type-error @enderror" @error('document_type_id') aria-invalid="true" @enderror>
-                <option value="">Seleccione una opción</option>
-                @foreach ($documentTypes as $documentType)
-                    <option value="{{ $documentType->id }}" @selected((string) old('document_type_id', $document->document_type_id ?? $selectedDocumentTypeId ?? '') === (string) $documentType->id)>{{ $documentType->name }}</option>
-                @endforeach
-            </select>
-            <p id="document-type-help" class="ft-field-help">Solo se muestran tipos documentales activos.</p>
+            @if($editing && $document->code)
+                <input type="hidden" name="document_type_id" value="{{ $document->document_type_id }}">
+                <div id="document_type_id" class="mt-2 flex min-h-11 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-800">{{ $document->documentType->name }}</div>
+                <p id="document-type-help" class="ft-field-help">El tipo documental queda bloqueado porque el cite ya fue reservado.</p>
+            @else
+                <select id="document_type_id" name="document_type_id" required class="mt-2 block min-h-11 w-full" aria-describedby="document-type-help @error('document_type_id') document-type-error @enderror" @error('document_type_id') aria-invalid="true" @enderror>
+                    <option value="">Seleccione una opción</option>
+                    @foreach ($documentTypes as $documentType)
+                        <option value="{{ $documentType->id }}" @selected((string) old('document_type_id', $document->document_type_id ?? $selectedDocumentTypeId ?? '') === (string) $documentType->id)>{{ $documentType->name }}</option>
+                    @endforeach
+                </select>
+                <p id="document-type-help" class="ft-field-help">Solo se muestran tipos documentales activos.</p>
+            @endif
             @error('document_type_id')<p id="document-type-error" class="ft-field-error">{{ $message }}</p>@enderror
         </div>
 

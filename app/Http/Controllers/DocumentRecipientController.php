@@ -15,7 +15,14 @@ class DocumentRecipientController extends Controller
 
     public function store(StoreDocumentRecipientRequest $request, Document $document): RedirectResponse
     {
-        $this->recipients->add($request->user(), $document, $request->validated());
+        $data = $request->validated();
+        if ($data['recipient_type'] === 'unit' && filled($data['unit_ids'] ?? null)) {
+            $this->recipients->addMany($request->user(), $document, $data);
+
+            return back()->with('status', 'Destinatarios agregados correctamente.');
+        }
+
+        $this->recipients->add($request->user(), $document, $data);
 
         return back()->with('status', 'Destinatario agregado correctamente.');
     }

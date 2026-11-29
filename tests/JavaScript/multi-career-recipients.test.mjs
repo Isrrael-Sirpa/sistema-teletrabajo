@@ -147,7 +147,7 @@ test('one, two and three units immediately update the list, counters, selector a
         await app.submitForm();
         assert.equal(app.sections[selector('recipient-list')].childNodes.length, total);
         assert.equal(app.sections[selector('recipient-counts')].childNodes[0].textContent, `${total} ${total === 1 ? 'principal' : 'principales'} · 0 copias`);
-        assert.equal(app.count.textContent, '0 unidades seleccionadas.');
+        assert.equal(app.count.textContent, `${total} ${total === 1 ? 'unidad seleccionada' : 'unidades seleccionadas'} (${total} ya agregada${total === 1 ? '' : 's'}).`);
         assert.equal(app.version.value, String(total));
         assert.equal(app.fileVersion.value, String(total));
         assert.deepEqual(app.requests.map((request) => request.lock_version), Array.from({ length: total }, (_, index) => String(index)));
@@ -175,7 +175,7 @@ test('a partial failure preserves the two confirmed additions and leaves the thi
     assert.equal(app.version.value, '2');
     assert.equal(app.choices()[2].disabled, false);
     assert.equal(app.choices()[2].checked, true);
-    assert.equal(app.count.textContent, '1 unidad seleccionada.');
+    assert.equal(app.count.textContent, '3 unidades seleccionadas (2 ya agregadas).');
     assert.equal(app.submit.disabled, false);
 });
 

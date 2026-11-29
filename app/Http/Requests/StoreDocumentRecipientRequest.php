@@ -27,7 +27,17 @@ class StoreDocumentRecipientRequest extends FormRequest
             'recipient_type' => ['required', Rule::in(['unit', 'person'])],
             'unit_id' => [
                 'nullable',
-                'required_if:recipient_type,unit',
+                'integer',
+                Rule::exists(OrganizationalUnit::class, 'id')->where(function ($query): void {
+                    $query->where('is_active', true)->where('type', '!=', OrganizationalUnitType::FACULTY->value);
+                }),
+            ],
+            'unit_ids' => [
+                'nullable',
+                'array',
+                Rule::requiredIf(fn (): bool => $this->input('recipient_type') === 'unit' && ! filled($this->input('unit_id'))),
+            ],
+            'unit_ids.*' => [
                 'integer',
                 Rule::exists(OrganizationalUnit::class, 'id')->where(function ($query): void {
                     $query->where('is_active', true)->where('type', '!=', OrganizationalUnitType::FACULTY->value);
@@ -52,6 +62,9 @@ class StoreDocumentRecipientRequest extends FormRequest
             'recipient_type.in' => 'El tipo de destinatario no es válido.',
             'unit_id.required_if' => 'Seleccione una carrera o unidad.',
             'unit_id.exists' => 'Seleccione una unidad activa.',
+            'unit_ids.required' => 'Seleccione al menos una carrera o unidad.',
+            'unit_ids.array' => 'La selección de unidades no es válida.',
+            'unit_ids.*.exists' => 'Seleccione unidades activas.',
             'user_id.required_if' => 'Seleccione una persona.',
             'user_id.exists' => 'Seleccione un usuario activo.',
             'requires_response.required' => 'Indique si el destinatario requiere respuesta.',

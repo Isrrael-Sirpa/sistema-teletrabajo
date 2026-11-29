@@ -42,6 +42,7 @@ enum AuditAction: string
     case ACCESS_GRANT_REVOKED = 'access_grants.revoked';
 
     case DELEGATION_CREATED = 'delegations.created';
+    case DELEGATION_UPDATED = 'delegations.updated';
     case DELEGATION_REVOKED = 'delegations.revoked';
 
     case REPORT_EXPORTED = 'reports.exported';
@@ -98,6 +99,7 @@ enum AuditAction: string
             self::ACCESS_GRANT_LEVEL_CHANGED => 'Nivel de acceso cambiado',
             self::ACCESS_GRANT_REVOKED => 'Acceso explícito revocado',
             self::DELEGATION_CREATED => 'Delegación temporal creada',
+            self::DELEGATION_UPDATED => 'Delegación temporal editada',
             self::DELEGATION_REVOKED => 'Delegación temporal revocada',
             self::REPORT_EXPORTED => 'Reporte documental exportado',
             self::ACTIVITY_CREATED => 'Actividad asignada',

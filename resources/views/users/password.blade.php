@@ -20,7 +20,7 @@
                 </div>
             @endif
 
-            <p id="password-help" class="ft-alert ft-alert-info">Use al menos 12 caracteres con mayúsculas, minúsculas, números y símbolos. Comparta la nueva contraseña con la persona únicamente por un medio seguro.</p>
+            <p id="password-help" class="ft-alert ft-alert-info">Use al menos 8 caracteres con mayúsculas, minúsculas, números y símbolos. Comparta la nueva contraseña con la persona únicamente por un medio seguro.</p>
 
             <div class="mt-5">
                 <label for="password" class="block text-sm font-semibold text-slate-800">Nueva contraseña</label>

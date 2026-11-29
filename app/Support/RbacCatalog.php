@@ -157,10 +157,7 @@ final class RbacCatalog
             ]),
         ];
 
-        $roles[RoleName::KARDEX_HEAD->value] = array_values(array_diff(
-            $roles[RoleName::CAREER_HEAD->value],
-            [PermissionName::DELEGATIONS_MANAGE_UNIT->value],
-        ));
+        $roles[RoleName::KARDEX_HEAD->value] = $roles[RoleName::CAREER_HEAD->value];
 
         return $roles;
     }

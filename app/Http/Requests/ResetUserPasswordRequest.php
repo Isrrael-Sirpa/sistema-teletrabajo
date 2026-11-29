@@ -34,7 +34,7 @@ class ResetUserPasswordRequest extends FormRequest
         return [
             'password.required' => 'Ingrese la nueva contraseña.',
             'password.confirmed' => 'La confirmación de la contraseña no coincide.',
-            'password.min' => 'La contraseña debe tener al menos 12 caracteres.',
+            'password.min' => 'La contraseña debe tener al menos 8 caracteres.',
             'password.letters' => 'La contraseña debe contener letras.',
             'password.mixed' => 'La contraseña debe contener mayúsculas y minúsculas.',
             'password.numbers' => 'La contraseña debe contener números.',

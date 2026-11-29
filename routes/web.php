@@ -64,6 +64,8 @@ Route::middleware(['auth', 'active.user'])->group(function (): void {
         Route::get('/', [TemporaryDelegationController::class, 'index'])->name('index');
         Route::get('/crear', [TemporaryDelegationController::class, 'create'])->name('create');
         Route::post('/', [TemporaryDelegationController::class, 'store'])->name('store');
+        Route::get('/{temporaryDelegation}/editar', [TemporaryDelegationController::class, 'edit'])->name('edit');
+        Route::put('/{temporaryDelegation}', [TemporaryDelegationController::class, 'update'])->name('update');
         Route::delete('/{temporaryDelegation}', [TemporaryDelegationController::class, 'destroy'])->name('destroy');
     });
 

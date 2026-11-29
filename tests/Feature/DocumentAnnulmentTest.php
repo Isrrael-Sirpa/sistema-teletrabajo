@@ -143,11 +143,11 @@ class DocumentAnnulmentTest extends TestCase
             'organizational_unit_id' => $career->id,
             'delegator_user_id' => $head->id,
             'delegate_user_id' => $delegate->id,
-            'starts_at' => now()->subHour(),
+            'starts_at' => now()->startOfMinute(),
             'ends_at' => now()->addHour(),
             'reason' => 'Encargo temporal sin anulación.',
             'permissions' => [
-                PermissionName::DOCUMENTS_VIEW->value,
+                PermissionName::DOCUMENTS_SEND->value,
             ],
         ]);
         $this->annul($delegate, $document, 'La delegación no debe permitirlo.')->assertForbidden();
@@ -349,7 +349,7 @@ class DocumentAnnulmentTest extends TestCase
             $this->assertSame('Documento anulado', $notification->data['title']);
             $this->assertSame(DocumentEventType::DOCUMENT_ANNULLED->value, $notification->data['event_type']);
         }
-        $this->assertSame(0, $destinationSecretary->notifications()->count());
+        $this->assertSame(1, $destinationSecretary->notifications()->count());
         $this->assertSame(DocumentRecipientStatus::SENT, $recipient->fresh()->status);
     }
 
