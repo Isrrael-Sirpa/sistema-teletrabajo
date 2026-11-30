@@ -3,7 +3,6 @@
         <div>
             <p class="ft-eyebrow">Administración institucional</p>
             <h1 class="ft-page-title">Usuarios</h1>
-            <p class="ft-page-description">Consulte y administre las cuentas que se encuentran dentro de su ámbito autorizado.</p>
         </div>
         @can('create', App\Models\User::class)
             <a href="{{ route('users.create') }}" class="ft-button-primary shrink-0"><x-ui.icon name="plus" /> Crear usuario</a>

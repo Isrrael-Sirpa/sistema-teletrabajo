@@ -81,25 +81,23 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @forelse ($entries as $entry)
-                            @php($document = $entry->document)
                             <tr>
-                                <td data-label="Cite" class="px-4 py-3 font-mono text-xs font-semibold text-slate-800">{{ $document->code }}</td>
+                                <td data-label="Cite" class="px-4 py-3 font-mono text-xs font-semibold text-slate-800">{{ $entry['code'] ?? '' }}</td>
                                 <td data-label="Documento" class="px-4 py-3">
-                                    <a href="{{ route('documents.show', $document) }}" class="font-semibold text-institutional-700 hover:underline">{{ $document->subject }}</a>
-                                    <p class="mt-1 text-xs text-slate-500">{{ $document->documentType->name }}</p>
+                                    <a href="{{ $entry['url'] }}" class="font-semibold text-institutional-700 hover:underline">{{ $entry['subject'] }}</a>
+                                    <p class="mt-1 text-xs text-slate-500">{{ $entry['subtitle'] }}</p>
                                 </td>
                                 <td data-label="Origen" class="px-4 py-3 text-slate-700">
-                                    {{ $document->originUnit->name }}
-                                    <p class="mt-1 text-xs text-slate-500">{{ $document->sender?->name ?? 'Sin remitente registrado' }}</p>
+                                    <strong>{{ $entry['sender'] }}</strong>
+                                    <p class="mt-1 text-xs text-slate-500">{{ $entry['origin'] }}</p>
                                 </td>
-                                <td data-label="Fecha de envío" class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $document->sent_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</td>
+                                <td data-label="Fecha de envío" class="whitespace-nowrap px-4 py-3 text-slate-700">{{ $entry['sent_at']?->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</td>
                                 <td data-label="Destino" class="px-4 py-3 text-slate-700">
-                                    {{ $entry->unit->name }}
-                                    @if ($entry->user)<p class="mt-1 text-xs text-slate-500">{{ $entry->user->name }}</p>@endif
+                                    {{ $entry['destination'] }}
                                 </td>
                                 <td data-label="Fecha de recepción" class="whitespace-nowrap px-4 py-3 text-slate-700">
-                                    @if ($entry->received_at)
-                                        {{ $entry->received_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }}
+                                    @if ($entry['received_at'])
+                                        {{ $entry['received_at']->timezone(config('app.timezone'))->format('d/m/Y H:i') }}
                                     @else
                                         <span class="text-amber-800">Pendiente</span>
                                     @endif

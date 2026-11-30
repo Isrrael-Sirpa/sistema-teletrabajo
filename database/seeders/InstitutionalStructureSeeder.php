@@ -99,9 +99,12 @@ class InstitutionalStructureSeeder extends Seeder
                     ->first();
 
                 if ($existing) {
-                    if ($existing->type !== OrganizationalUnitType::CAREER
-                        || $existing->parent_id !== $viceDean->id) {
-                        throw new RuntimeException("La unidad {$name} ya existe con un tipo o padre incompatible.");
+                    if ($existing->type !== OrganizationalUnitType::CAREER) {
+                        throw new RuntimeException("La unidad {$name} ya existe con un tipo incompatible.");
+                    }
+
+                    if ($existing->parent_id !== $viceDean->id) {
+                        $existing->update(['parent_id' => $viceDean->id]);
                     }
 
                     // La sigla (y el estado) pueden haber sido cambiados por el Administrador.

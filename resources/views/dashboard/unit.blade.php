@@ -45,7 +45,7 @@
                     </a>
                 </li>
             @empty
-                <li class="ft-empty-state px-5 py-9 text-center font-semibold text-slate-800">No hay documentos pendientes para su unidad.</li>
+                <li class="ft-empty-state px-5 py-9 text-center font-semibold text-slate-800">No hay documentos pendientes.</li>
             @endforelse
         </ul>
 

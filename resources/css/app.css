@@ -47,7 +47,7 @@
 [data-career='GTG'] { --career-primary: #f15a24; --career-secondary: #12314c; --career-accent: #ffffff; --career-background: #fff7f2; --career-action: #12314c; --career-nav-indicator: #ffffff; }
 
 @layer base {
-    html { scroll-padding-top: 6rem; }
+    html { scroll-padding-top: 6rem; font-size: 112%;}
     body { overflow-wrap: break-word; }
     button, summary, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
     :focus-visible {
@@ -84,6 +84,8 @@
     .ft-brand-logos img { display: block; flex: none; object-fit: contain; }
     .ft-brand-logo-umsa { width: 60px; height: 60px; }
     .ft-brand-logo-ft { width: 64px; height: 64px; }
+    .login-brand-logos .ft-brand-logo-umsa,
+    .login-brand-logos .ft-brand-logo-ft { width: 96px; height: 96px; }
     .ft-brand-logos-compact .ft-brand-logo-ft { width: 44px; height: 44px; }
     .ft-skip-link { position: fixed; top: .5rem; left: .5rem; z-index: 100; padding: .875rem 1rem; border-radius: .5rem; background: white; color: var(--ft-primary); font-weight: 700; transform: translateY(-180%); }
     .ft-skip-link:focus { transform: translateY(0); }
@@ -163,6 +165,10 @@
 @media (min-width: 640px) { .ft-page { padding: 2rem 1.75rem 5rem; } }
 @media (min-width: 768px) { .ft-file-viewer-body { grid-template-columns: 16rem minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } .ft-file-viewer-list { max-height: none; border-bottom: 0; border-right: 1px solid var(--ft-border); } }
 @media (min-width: 1024px) { .ft-page { padding-inline: 2.5rem; } }
+@media (min-width: 1024px) {
+    .login-brand-logos .ft-brand-logo-umsa,
+    .login-brand-logos .ft-brand-logo-ft { width: 128px; height: 128px; }
+}
 @media (min-width: 640px) {
     .ft-page-header { flex-direction: row; align-items: flex-start; justify-content: space-between; }
     .ft-form-section { padding: 1.5rem; }

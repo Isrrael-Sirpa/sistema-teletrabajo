@@ -21,7 +21,6 @@
     @endif
 
     @php
-        $documents->getCollection()->loadMissing('recipients.unit');
         $advancedNames = ['priority', 'deadline', 'document_type', 'origin_unit', 'recipient_unit', 'confidentiality', 'sent_from', 'sent_to'];
         $hasAdvancedFilters = collect($advancedNames)->contains(fn ($name) => filled($filters[$name] ?? null))
             || ($filters['sort'] ?? 'created_at') !== 'created_at'
@@ -30,7 +29,7 @@
     @endphp
 
     <form method="GET" action="{{ route('documents.index') }}" class="ft-card mt-6 space-y-4 p-4 sm:p-5" aria-labelledby="document-search-title">
-        <div><h2 id="document-search-title" class="ft-form-section-title">Buscar y filtrar documentos</h2><p class="ft-field-help">Escriba un código o parte del asunto. Use los filtros solo si necesita precisar la búsqueda.</p></div>
+        <div><h2 id="document-search-title" class="ft-form-section-title">Buscar y filtrar documentos</h2><p class="ft-field-help"></p></div>
         @if ($workFilter !== '')
             <input type="hidden" name="work" value="{{ $workFilter }}">
         @endif
@@ -120,9 +119,9 @@
     </form>
 
     <div class="mt-6 flex flex-wrap items-center justify-between gap-2">
-        <p class="text-sm font-semibold text-slate-700" role="status">{{ $documents->total() }} {{ $documents->total() === 1 ? 'documento encontrado' : 'documentos encontrados' }}</p>
-        @if ($documents->total() > 0)
-            <p class="text-sm text-slate-500">Mostrando {{ $documents->firstItem() }}–{{ $documents->lastItem() }} de {{ $documents->total() }}</p>
+        <p class="text-sm font-semibold text-slate-700" role="status">{{ $entries->total() }} {{ $entries->total() === 1 ? 'documento encontrado' : 'documentos encontrados' }}</p>
+        @if ($entries->total() > 0)
+            <p class="text-sm text-slate-500">Mostrando {{ $entries->firstItem() }}–{{ $entries->lastItem() }} de {{ $entries->total() }}</p>
         @endif
     </div>
 
@@ -142,44 +141,38 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200 bg-white" role="rowgroup">
-                    @if ($documents->isNotEmpty())
-                        @foreach ($documents as $document)
+                    @if ($entries->isNotEmpty())
+                        @foreach ($entries as $entry)
                         <tr role="row">
                             <td role="cell" data-label="Documento" class="px-5 py-4">
-                                <p class="text-xs font-bold text-[var(--ft-secondary)]">{{ $document->code ?? 'Borrador sin código' }}</p>
-                                <a href="{{ route('documents.show', $document) }}" class="mt-1 block max-w-sm break-words font-semibold text-slate-900 underline-offset-4 hover:underline">{{ $document->subject }}</a>
-                                <p class="mt-1 text-xs text-slate-500">{{ $document->documentType->name }}</p>
+                                <p class="text-xs font-bold text-[var(--ft-secondary)]">{{ $entry['kind'] === 'student_request' ? '' : ($entry['code'] ?? 'Borrador sin código') }}</p>
+                                <a href="{{ $entry['url'] }}" class="mt-1 block max-w-sm break-words font-bold text-slate-900 underline-offset-4 hover:underline">{{ $entry['subject'] }}</a>
+                                <p class="mt-1 text-xs text-slate-500">{{ $entry['subtitle'] }}</p>
                             </td>
                             <td role="cell" data-label="Origen / destino" class="px-5 py-4 text-sm text-slate-700">
-                                <p><span class="font-semibold">Origen:</span> {{ $document->originUnit->name }}</p>
-                                @php
-                                    $destinationNames = $document->recipients->pluck('unit.name')->filter()->unique();
-                                @endphp
+                                <p><span class="font-semibold">Origen:</span> {{ $entry['origin'] }}</p>
                                 <p class="mt-1 text-xs text-slate-600">
-                                    <span class="font-semibold">Destino:</span> {{ $destinationNames->take(2)->join(', ') ?: 'Por definir' }}
-                                    @if ($destinationNames->count() > 2)
-                                        y {{ $destinationNames->count() - 2 }} más
-                                    @endif
+                                    <span class="font-semibold">Destino:</span> {{ $entry['destination'] }}
                                 </p>
                             </td>
                             <td role="cell" data-label="Prioridad" class="px-5 py-4 text-sm text-slate-700">
-                                @if ($document->priority === App\Enums\DocumentPriority::URGENT)
-                                    <span class="ft-badge bg-red-50 text-red-900">{{ $document->priority->label() }}</span>
+                                @if ($entry['priority_value'] === App\Enums\DocumentPriority::URGENT->value)
+                                    <span class="ft-badge bg-red-50 text-red-900">{{ $entry['priority'] }}</span>
                                 @else
-                                    {{ $document->priority->label() }}
+                                    {{ $entry['priority'] }}
                                 @endif
                             </td>
-                            <td role="cell" data-label="Estado" class="px-5 py-4"><x-ui.status-badge :status="$document->general_status" /></td>
+                            <td role="cell" data-label="Estado" class="px-5 py-4"><span class="ft-badge" data-status="{{ $entry['status_value'] }}">{{ $entry['status'] }}</span></td>
                             <td role="cell" data-label="Fechas" class="px-5 py-4 text-xs text-slate-600">
-                                <p>Creado: {{ $document->created_at->format('d/m/Y H:i') }}</p>
-                                <p class="mt-1">Límite: {{ $document->due_at?->timezone(config('app.timezone'))->format('d/m/Y') ?? 'Sin fecha' }}</p>
-                                @if ($deadlineStatuses[$document->id] === App\Enums\DocumentDeadlineStatus::DUE_SOON)
+                                <p>Creado: {{ $entry['created_at']->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</p>
+                                <p class="mt-1">Límite: {{ $entry['due_label'] }}</p>
+                                @if ($entry['deadline_status'] === App\Enums\DocumentDeadlineStatus::DUE_SOON)
                                     <span class="mt-2 inline-flex rounded-full border border-amber-300 bg-amber-50 px-2.5 py-1 font-bold text-amber-900">PRÓXIMO A VENCER</span>
-                                @elseif ($deadlineStatuses[$document->id] === App\Enums\DocumentDeadlineStatus::OVERDUE)
+                                @elseif ($entry['deadline_status'] === App\Enums\DocumentDeadlineStatus::OVERDUE)
                                     <span class="mt-2 inline-flex rounded-full border border-red-300 bg-red-50 px-2.5 py-1 font-bold text-red-900">VENCIDO</span>
                                 @endif
                             </td>
-                            <td role="cell" data-label="Acciones" class="px-5 py-4 text-right"><a href="{{ route('documents.show', $document) }}" class="ft-button-secondary" aria-label="Ver documento: {{ $document->subject }}">Ver documento</a></td>
+                            <td role="cell" data-label="Acciones" class="px-5 py-4 text-right"><a href="{{ $entry['url'] }}" class="ft-button-secondary" aria-label="Ver documento: {{ $entry['subject'] }}">Ver documento</a></td>
                         </tr>
                         @endforeach
                     @else
@@ -203,7 +196,7 @@
         </div>
     </section>
 
-    @if ($documents->hasPages())
-        <div class="mt-6">{{ $documents->links() }}</div>
+    @if ($entries->hasPages())
+        <div class="mt-6">{{ $entries->links() }}</div>
     @endif
 </x-layouts.authenticated>

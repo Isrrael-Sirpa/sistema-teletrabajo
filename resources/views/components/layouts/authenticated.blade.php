@@ -21,6 +21,7 @@
         request()->routeIs('reports.*') => ['Reportes', route('reports.documents.index')],
         request()->routeIs('audit.*') => ['Auditoría', route('audit.index')],
         request()->routeIs('notifications.*') => ['Notificaciones', route('notifications.index')],
+        request()->routeIs('student-requests.*') => ['Documentos', route('documents.index')],
         default => null,
     };
 @endphp

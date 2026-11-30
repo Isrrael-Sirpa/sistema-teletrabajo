@@ -112,7 +112,7 @@
             <h2 id="report-summary-title" class="ft-form-section-title">Resultados</h2>
             <p class="ft-field-help">Totales de los resultados filtrados, según su estado actual.</p>
             <dl class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <div class="ft-card border-t-4 border-t-institutional-700 p-4"><dt class="text-sm font-semibold text-slate-600">Total de documentos</dt><dd class="mt-2 text-2xl font-bold text-institutional-900">{{ number_format($documents->total(), 0, ',', '.') }} <span class="text-sm font-medium">{{ $documents->total() === 1 ? 'documento' : 'documentos' }}</span></dd></div>
+                <div class="ft-card border-t-4 border-t-institutional-700 p-4"><dt class="text-sm font-semibold text-slate-600">Total de documentos y solicitudes</dt><dd class="mt-2 text-2xl font-bold text-institutional-900">{{ number_format($reportEntries->total(), 0, ',', '.') }} <span class="text-sm font-medium">{{ $reportEntries->total() === 1 ? 'registro' : 'registros' }}</span></dd></div>
                 @foreach ([App\Enums\DocumentStatus::SENT, App\Enums\DocumentStatus::DRAFT, App\Enums\DocumentStatus::ANNULLED] as $status)
                     <div class="ft-card p-4"><dt><x-ui.status-badge :status="$status" /></dt><dd class="mt-2 text-2xl font-bold text-slate-900">{{ number_format($statusCounts->get($status->label(), 0), 0, ',', '.') }}</dd></div>
                 @endforeach
@@ -153,20 +153,20 @@
         </details>
 
         <section class="ft-card overflow-hidden" aria-labelledby="report-detail-title">
-            <div class="border-b border-slate-200 px-4 py-3"><h2 id="report-detail-title" class="font-bold text-slate-900">Documentos del reporte</h2><p class="mt-1 text-sm text-slate-600">{{ $documents->total() }} {{ $documents->total() === 1 ? 'documento' : 'documentos' }} · Fechas y horas de Bolivia.</p></div>
+            <div class="border-b border-slate-200 px-4 py-3"><h2 id="report-detail-title" class="font-bold text-slate-900">Documentos del reporte</h2><p class="mt-1 text-sm text-slate-600">{{ $reportEntries->total() }} {{ $reportEntries->total() === 1 ? 'registro' : 'registros' }} · Fechas y horas de Bolivia.</p></div>
             <div class="ft-table-wrap">
                 <table role="table" class="ft-data-table min-w-full text-left text-sm">
                     <caption class="sr-only">Documentos incluidos en el reporte. Seleccione un asunto para abrir el documento.</caption>
                     <thead role="rowgroup" class="bg-slate-50 text-xs uppercase text-slate-600"><tr role="row"><th role="columnheader" scope="col" class="px-4 py-3">Código</th><th role="columnheader" scope="col" class="px-4 py-3">Asunto</th><th role="columnheader" scope="col" class="px-4 py-3">Unidad de origen</th><th role="columnheader" scope="col" class="px-4 py-3">Estado</th><th role="columnheader" scope="col" class="px-4 py-3">Fecha de envío</th><th role="columnheader" scope="col" class="px-4 py-3">Situación del plazo</th></tr></thead>
                     <tbody role="rowgroup" class="divide-y divide-slate-100">
-                        @forelse ($documents as $document)
+                        @forelse ($reportEntries as $entry)
                             <tr role="row">
-                                <td role="cell" data-label="Código" class="px-4 py-3 font-mono text-xs text-slate-700">{{ $document->code ?? '—' }}</td>
-                                <td role="cell" data-label="Asunto" class="px-4 py-3"><a href="{{ route('documents.show', $document) }}" class="font-semibold text-institutional-700 hover:underline">{{ $document->subject }}</a><p class="mt-1 text-xs text-slate-500">{{ $document->documentType->name }} · Destinatarios: {{ $document->recipients_count }}</p></td>
-                                <td role="cell" data-label="Unidad de origen" class="px-4 py-3 text-slate-700">{{ $document->originUnit->name }}<p class="mt-1 text-xs text-slate-500">Remitente: {{ $document->sender?->name ?? '—' }}</p></td>
-                                <td role="cell" data-label="Estado" class="px-4 py-3"><x-ui.status-badge :status="$document->general_status" /><p class="mt-2 text-xs text-slate-500">Prioridad: {{ $document->priority->label() }}</p><p class="mt-1 text-xs text-slate-500">Clasificación: {{ $document->confidentiality->label() }}</p></td>
-                                <td role="cell" data-label="Fecha de envío" class="px-4 py-3 whitespace-nowrap">{{ $document->sent_at?->timezone(config('app.timezone'))->format('d/m/Y H:i') ?? '—' }}</td>
-                                <td role="cell" data-label="Situación del plazo" class="px-4 py-3">{{ $deadlineStatuses[$document->id]->label() }}<p class="mt-1 text-xs text-slate-500">Fecha límite: {{ $document->due_at?->timezone(config('app.timezone'))->format('d/m/Y H:i') ?? '—' }}</p></td>
+                                <td role="cell" data-label="Código" class="px-4 py-3 font-mono text-xs text-slate-700">{{ $entry['code'] ?? '—' }}</td>
+                                <td role="cell" data-label="Asunto" class="px-4 py-3"><a href="{{ $entry['url'] }}" class="font-semibold text-institutional-700 hover:underline">{{ $entry['subject'] }}</a><p class="mt-1 text-xs text-slate-500">{{ $entry['subtitle'] }}</p></td>
+                                <td role="cell" data-label="Unidad de origen" class="px-4 py-3 text-slate-700"><strong>{{ $entry['origin_primary'] }}</strong><p class="mt-1 text-xs text-slate-500">{{ $entry['origin_secondary'] }}</p></td>
+                                <td role="cell" data-label="Estado" class="px-4 py-3"><span class="ft-badge" data-status="{{ $entry['status_value'] }}">{{ $entry['status'] }}</span><p class="mt-2 text-xs text-slate-500">{{ $entry['status_secondary'] }}</p></td>
+                                <td role="cell" data-label="Fecha de envío" class="whitespace-nowrap px-4 py-3">{{ $entry['sent_at']->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</td>
+                                <td role="cell" data-label="Situación del plazo" class="px-4 py-3">{{ $entry['deadline'] }}</td>
                             </tr>
                         @empty
                             <tr role="row"><td role="cell" colspan="6" class="ft-empty-state"><span class="block font-semibold text-slate-800">No se encontraron documentos con estos filtros.</span><span class="mt-2 block text-sm text-slate-600">Pruebe con un período más amplio o seleccione «Limpiar filtros».</span></td></tr>
@@ -176,8 +176,8 @@
             </div>
         </section>
 
-        @if ($documents->hasPages())
-            <div>{{ $documents->links() }}</div>
+        @if ($reportEntries->hasPages())
+            <div>{{ $reportEntries->links() }}</div>
         @endif
 
         @can('reports.export')

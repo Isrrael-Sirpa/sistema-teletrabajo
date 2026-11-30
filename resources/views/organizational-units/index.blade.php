@@ -3,9 +3,7 @@
         <div>
             <p class="ft-eyebrow">Administración institucional</p>
             <h1 class="ft-page-title">Carreras y unidades</h1>
-            <p class="ft-page-description">
-                Administre las dependencias operativas de la Facultad. La Facultad solo es la raíz institucional y no se muestra como una unidad de trabajo.
-            </p>
+            
         </div>
 
         @can('create', App\Models\OrganizationalUnit::class)

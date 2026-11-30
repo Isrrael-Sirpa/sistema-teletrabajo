@@ -25,9 +25,11 @@ use App\Services\DocumentReviewService;
 use App\Services\DocumentSearchService;
 use App\Services\DocumentWorkflowService;
 use App\Services\DocumentWorkQueryService;
+use App\Services\SolicitudEstudianteAccessService;
 use App\Services\DelegatedAuthorizationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -43,7 +45,7 @@ class DocumentController extends Controller
         private readonly DocumentSearchService $search,
     ) {}
 
-    public function index(SearchDocumentsRequest $request): View
+    public function index(SearchDocumentsRequest $request, SolicitudEstudianteAccessService $studentRequestAccess): View
     {
         Gate::authorize('viewAny', Document::class);
 
@@ -52,13 +54,71 @@ class DocumentController extends Controller
         $workFilter = (string) ($filters['work'] ?? '');
         $workFilterLabel = $this->workQueries->label($workFilter);
         $documents = $this->search->query($request->user(), $filters)
-            ->paginate(max(5, min(100, (int) config('documents.search.per_page', 15))))
-            ->withQueryString();
-        $deadlineStatuses = $documents->getCollection()->mapWithKeys(
-            fn (Document $document): array => [
-                $document->getKey() => $this->deadlines->status($document, $now),
-            ],
+            ->with(['recipients.unit'])->get();
+        $studentRequests = $studentRequestAccess->query($request->user(), $filters)->get();
+        $documentRows = $documents->map(function (Document $document) use ($now): array {
+            $destinationNames = $document->recipients->pluck('unit.name')->filter()->unique();
+            $deadline = $this->deadlines->status($document, $now);
+
+            return [
+                'kind' => 'document', 'id' => $document->getKey(), 'code' => $document->code,
+                'subject' => $document->subject, 'subtitle' => $document->documentType->name,
+                'origin' => $document->originUnit->name,
+                'destination' => $destinationNames->take(2)->join(', ') ?: 'Por definir',
+                'priority' => $document->priority->label(),
+                'priority_value' => $document->priority->value,
+                'status' => $document->general_status->label(),
+                'status_value' => $document->general_status->value,
+                'created_at' => $document->created_at,
+                'due_at' => $document->due_at,
+                'due_label' => $document->due_at?->timezone(config('app.timezone'))->format('d/m/Y') ?? 'Sin fecha',
+                'deadline_status' => $deadline,
+                'url' => route('documents.show', $document),
+            ];
+        });
+        $requestRows = $studentRequests->map(fn ($studentRequest): array => [
+            'kind' => 'student_request', 'id' => $studentRequest->getKey(), 'code' => null,
+            'subject' => $studentRequest->asunto, 'subtitle' => 'Solicitud estudiantil',
+            'origin' => $studentRequest->nombre_completo.' ('.($studentRequest->careerUnit?->name ?? $studentRequest->carrera).')',
+            'destination' => $studentRequest->destinationUnit?->name ?? 'Unidad destinataria',
+            'priority' => 'Normal', 'priority_value' => 'normal',
+            'status' => $studentRequest->estado === 'recibido' ? 'Recibido' : 'Pendiente',
+            'status_value' => $studentRequest->estado === 'recibido' ? 'received' : 'sent',
+            'created_at' => $studentRequest->created_at, 'due_at' => null,
+            'due_label' => 'Sin fecha', 'deadline_status' => null,
+            'url' => route('student-requests.show', $studentRequest),
+        ]);
+        $allRows = $documentRows->concat($requestRows)->values()->all();
+        $sort = (string) ($filters['sort'] ?? 'created_at');
+        $direction = ($filters['direction'] ?? 'desc') === 'asc' ? 1 : -1;
+        usort($allRows, function (array $left, array $right) use ($sort, $direction): int {
+            $leftValue = match ($sort) {
+                'code' => $left['code'],
+                'sent_at', 'created_at' => $left['created_at']?->getTimestamp(),
+                'due_at' => $left['due_at']?->getTimestamp(),
+                'priority' => match ($left['priority_value']) { 'normal' => 1, 'important' => 2, 'urgent' => 3, default => 0 },
+                default => $left['created_at']?->getTimestamp(),
+            };
+            $rightValue = match ($sort) {
+                'code' => $right['code'],
+                'sent_at', 'created_at' => $right['created_at']?->getTimestamp(),
+                'due_at' => $right['due_at']?->getTimestamp(),
+                'priority' => match ($right['priority_value']) { 'normal' => 1, 'important' => 2, 'urgent' => 3, default => 0 },
+                default => $right['created_at']?->getTimestamp(),
+            };
+            if ($leftValue === null || $rightValue === null) {
+                return $leftValue === $rightValue ? 0 : ($leftValue === null ? 1 : -1);
+            }
+
+            return ($leftValue <=> $rightValue) * $direction;
+        });
+        $perPage = max(5, min(100, (int) config('documents.search.per_page', 15)));
+        $currentPage = LengthAwarePaginator::resolveCurrentPage();
+        $entries = new LengthAwarePaginator(
+            collect($allRows)->forPage($currentPage, $perPage)->values(), count($allRows), $perPage, $currentPage,
+            ['path' => LengthAwarePaginator::resolveCurrentPath()],
         );
+        $entries->withQueryString();
 
         $actor = $request->user();
         $visibleDocuments = fn () => Document::query()->visibleTo($actor);
@@ -70,16 +130,21 @@ class DocumentController extends Controller
                         ->whereIn('document_id', $visibleDocuments()->select((new Document)->qualifyColumn('id'))));
             })
             ->orderBy('name')->get();
+        $studentUnitOptions = $studentRequestAccess->query($request->user())->get(['carrera', 'unidad_destino']);
+        $studentVisibleUnits = OrganizationalUnit::query()->where(function ($query) use ($studentUnitOptions): void {
+            $query->whereIn('acronym', $studentUnitOptions->pluck('carrera')->unique())
+                ->orWhereIn('id', $studentUnitOptions->pluck('unidad_destino')->unique());
+        })->get();
+        $units = $units->concat($studentVisibleUnits)->unique('id')->sortBy('name')->values();
         $documentTypes = DocumentType::query()
             ->whereIn('id', $visibleDocuments()->select('document_type_id'))
             ->orderBy('name')->get();
 
         return view('documents.index', compact(
-            'documents',
+            'entries',
             'filters',
             'workFilter',
             'workFilterLabel',
-            'deadlineStatuses',
             'units',
             'documentTypes',
         ));
@@ -173,17 +238,6 @@ class DocumentController extends Controller
                 ->values();
         }
 
-        $history = $document->events()
-            ->when($taskOnly, fn ($events) => $events->whereIn('document_recipient_id', $reviewTasks->pluck('document_recipient_id')))
-            ->with(['actor', 'recipient.unit', 'recipient.user'])
-            ->orderByDesc('occurred_at')
-            ->orderByDesc('id')
-            ->paginate(
-                max(5, min(100, (int) config('documents.history.per_page', 15))),
-                ['*'],
-                'historial',
-            )
-            ->withQueryString();
         $correlativePreview = $document->general_status === DocumentStatus::DRAFT
             ? $workflow->previewCode($document)
             : null;
@@ -212,7 +266,6 @@ class DocumentController extends Controller
             'reviewTasks',
             'isUnitResponsible',
             'taskOnly',
-            'history',
             'correlativePreview',
             'canSendWithoutAuthorization',
         ));

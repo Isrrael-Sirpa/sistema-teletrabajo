@@ -3,7 +3,7 @@
         <div>
             <p class="ft-eyebrow">Catálogo institucional</p>
             <h1 class="ft-page-title">Tipos documentales</h1>
-            <p class="ft-page-description">Organice las opciones disponibles al crear un documento. Los tipos inactivos conservan su historial, pero no estarán disponibles para crear documentos nuevos.</p>
+            <p class="ft-page-description">Los tipos inactivos conservan su historial, pero no estarán disponibles para crear documentos nuevos.</p>
         </div>
         @can('create', App\Models\DocumentType::class)
             <a href="{{ route('document-types.create') }}" class="ft-button-primary shrink-0">Crear tipo documental</a>

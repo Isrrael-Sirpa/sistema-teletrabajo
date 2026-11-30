@@ -10,16 +10,18 @@ use App\Models\DocumentRecipient;
 use App\Models\DocumentType;
 use App\Models\OrganizationalUnit;
 use App\Models\User;
+use App\Services\SolicitudEstudianteAccessService;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
 class CorrespondenceBookController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, SolicitudEstudianteAccessService $studentRequestAccess): View
     {
         $user = $request->user();
         $this->authorizeAccess($user);
@@ -81,7 +83,7 @@ class CorrespondenceBookController extends Controller
             $this->applyUnitScope($entries, $selectedUnit->id);
         }
 
-        $entries = $entries
+        $documentEntries = $entries
             ->orderByDesc(
                 Document::query()
                     ->select('sent_at')
@@ -89,8 +91,48 @@ class CorrespondenceBookController extends Controller
                     ->limit(1),
             )
             ->orderByDesc('id')
-            ->paginate($request->routeIs('correspondence-book.pdf') ? 10000 : 25)
-            ->withQueryString();
+            ->get();
+
+        $studentUnitIds = $isGlobal
+            ? ($selectedUnit ? [(int) $selectedUnit->getKey()] : OrganizationalUnit::query()->active()->pluck('id')->map(fn ($id) => (int) $id)->all())
+            : $studentRequestAccess->unitIdsFor($user);
+        $studentRequests = $studentRequestAccess->query($user, $filters, $studentUnitIds)->get();
+        $documentRows = $documentEntries->map(function (DocumentRecipient $entry): array {
+            $document = $entry->document;
+
+            return [
+                'kind' => 'document', 'code' => $document->code,
+                'subject' => $document->subject, 'subtitle' => $document->documentType->name,
+                'sender' => $document->sender?->name ?? 'Sin remitente registrado',
+                'origin' => $document->originUnit->name,
+                'sent_at' => $document->sent_at,
+                'destination' => $entry->unit->name.($entry->user ? ' · '.$entry->user->name : ''),
+                'received_at' => $entry->received_at,
+                'observations' => '',
+                'url' => route('documents.show', $document),
+            ];
+        });
+        $requestRows = $studentRequests->map(fn ($studentRequest): array => [
+            'kind' => 'student_request', 'code' => null,
+            'subject' => $studentRequest->asunto, 'subtitle' => 'Solicitud estudiantil',
+            'sender' => $studentRequest->nombre_completo,
+            'origin' => $studentRequest->careerUnit?->name ?? $studentRequest->carrera,
+            'sent_at' => $studentRequest->created_at,
+            'destination' => $studentRequest->destinationUnit?->name ?? 'Unidad destinataria',
+            'received_at' => $studentRequest->received_at,
+            'observations' => '',
+            'url' => route('student-requests.show', $studentRequest),
+        ]);
+        $allEntries = $documentRows->concat($requestRows)
+            ->sortByDesc(fn (array $entry) => $entry['sent_at']?->getTimestamp() ?? 0)->values();
+        $perPage = $request->routeIs('correspondence-book.pdf') ? 10000 : 25;
+        $currentPage = LengthAwarePaginator::resolveCurrentPage();
+        $entries = new LengthAwarePaginator(
+            $allEntries->forPage($currentPage, $perPage)->values(),
+            $allEntries->count(), $perPage, $currentPage,
+            ['path' => LengthAwarePaginator::resolveCurrentPath()],
+        );
+        $entries->withQueryString();
 
         return view('correspondence-book.index', [
             'entries' => $entries,
@@ -106,12 +148,12 @@ class CorrespondenceBookController extends Controller
         ]);
     }
 
-    public function pdf(Request $request): Response
+    public function pdf(Request $request, SolicitudEstudianteAccessService $studentRequestAccess): Response
     {
-        $htmlResponse = $this->index($request);
-        $entries = $htmlResponse->getData()['entries'];
-        $entries = $entries->getCollection();
-        $data = $htmlResponse->getData();
+        $htmlResponse = $this->index($request, $studentRequestAccess);
+        $responseData = $htmlResponse->getData();
+        $entries = $responseData['entries']->getCollection();
+        $data = $responseData;
 
         $options = new Options;
         $options->set('isRemoteEnabled', false);

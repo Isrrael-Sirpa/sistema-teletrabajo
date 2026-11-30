@@ -56,7 +56,7 @@
         @if ($metadata['generated_role'] !== null && $metadata['generated_role'] !== '')
             <p><span class="label">Rol:</span> {{ $metadata['generated_role'] }}</p>
         @endif
-        <p><span class="label">Cantidad de documentos:</span> {{ $metadata['total'] }}</p>
+        <p><span class="label">Cantidad de registros:</span> {{ $metadata['total'] }}</p>
     </section>
 
     <h2>FILTROS APLICADOS</h2>

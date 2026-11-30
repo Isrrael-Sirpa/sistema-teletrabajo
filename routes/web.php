@@ -20,6 +20,7 @@ use App\Http\Controllers\TemporaryDelegationController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkActivityController;
 use App\Http\Controllers\WorkActivityFileController;
+use App\Http\Controllers\SolicitudEstudianteController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
@@ -27,8 +28,15 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/iniciar-sesion', [AuthenticatedSessionController::class, 'store'])->name('login.store');
 });
 
+Route::get('/solicitudes-estudiantes', [SolicitudEstudianteController::class, 'create'])->name('student-requests.create');
+Route::post('/solicitudes-estudiantes/codigo', [SolicitudEstudianteController::class, 'sendCode'])->middleware('student.requests.limit')->name('student-requests.code');
+Route::post('/solicitudes-estudiantes', [SolicitudEstudianteController::class, 'store'])->middleware('student.requests.limit')->name('student-requests.store');
+
 Route::middleware(['auth', 'active.user'])->group(function (): void {
     Route::get('/panel', DashboardController::class)->name('dashboard');
+    Route::get('/solicitudes-estudiantes/bandeja', fn () => redirect()->route('documents.index'))->name('student-requests.index');
+    Route::get('/solicitudes-estudiantes/{solicitud}', [SolicitudEstudianteController::class, 'show'])->name('student-requests.show');
+    Route::get('/solicitudes-estudiantes/{solicitud}/archivo', [SolicitudEstudianteController::class, 'download'])->middleware('throttle:30,1')->name('student-requests.download');
     Route::post('/cerrar-sesion', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
     Route::get('/administracion/auditoria', [AuditLogController::class, 'index'])

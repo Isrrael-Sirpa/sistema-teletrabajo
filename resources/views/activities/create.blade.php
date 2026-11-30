@@ -5,10 +5,10 @@
     </div>
 
     @if($errors->any())
-        <div role="alert" class="ft-alert ft-alert-error mt-6"><p class="font-bold">Revise los datos indicados.</p><ul class="mt-2 list-disc pl-5">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+        <div role="alert" class="ft-alert ft-alert-error mx-auto mt-6 max-w-4xl"><p class="font-bold">Revise los datos indicados.</p><ul class="mt-2 list-disc pl-5">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
     @endif
 
-    <form method="POST" action="{{ route('activities.store') }}" enctype="multipart/form-data" class="ft-card mt-6 max-w-4xl space-y-6 p-5 sm:p-7">
+    <form method="POST" action="{{ route('activities.store') }}" enctype="multipart/form-data" class="ft-card mx-auto mt-6 w-full max-w-4xl space-y-6 p-5 sm:p-7">
         @csrf
         @if ($canSelectTargetUnit)
             <div><label for="target_unit_id" class="block text-sm font-bold text-slate-800">Unidad responsable</label><select id="target_unit_id" name="target_unit_id" class="mt-1 block min-h-11 w-full rounded-lg border-slate-300">@foreach($targetUnits as $unit)<option value="{{ $unit->id }}" @selected((int) old('target_unit_id', $targetUnitId) === $unit->id)>{{ $unit->name }}</option>@endforeach</select>@error('target_unit_id')<p class="ft-field-error">{{ $message }}</p>@enderror</div>
