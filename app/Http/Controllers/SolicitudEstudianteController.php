@@ -41,18 +41,26 @@ class SolicitudEstudianteController extends Controller
             'expires' => now()->addMinutes(10)->timestamp,
         ]);
 
-        $smtpHost = (string) config('mail.mailers.smtp.host');
-        $smtpConfigured = filled(env('MAIL_HOST')) || ($smtpHost !== '127.0.0.1' && filled($smtpHost));
-        $localFallback = app()->environment('local') || config('mail.default') === 'log'
-            || (config('mail.default') === 'smtp' && ! $smtpConfigured);
-        if ($localFallback) {
+        if (app()->environment('local')) {
             Log::info('Código OTP para solicitud estudiantil', ['correo' => $email, 'codigo' => $code]);
             return back()->withInput()->with('otp_dev_code', $code)->with('status', 'Código generado. En desarrollo, revise el aviso y laravel.log.');
         }
 
-        Mail::raw("Su código de verificación para Trámites y Solicitudes Estudiantiles es: {$code}. Vence en 10 minutos.", function ($message) use ($email): void {
-            $message->to($email)->subject('Verificación de correo institucional');
-        });
+        if (in_array(config('mail.default'), ['log', 'array'], true)) {
+            $request->session()->forget('student_request_otp');
+            Log::error('OTP email was not sent because the mailer is configured for log or array.', ['correo' => $email]);
+            return back()->withInput()->withErrors(['correo_institucional' => 'No se pudo enviar el código en este momento. Intente más tarde o comuníquese con soporte.']);
+        }
+
+        try {
+            Mail::raw("Su código de verificación para Trámites y Solicitudes Estudiantiles es: {$code}. Vence en 10 minutos.", function ($message) use ($email): void {
+                $message->to($email)->subject('Verificación de correo institucional');
+            });
+        } catch (Throwable $exception) {
+            $request->session()->forget('student_request_otp');
+            Log::error('No se pudo enviar el código OTP al correo institucional.', ['correo' => $email, 'exception' => $exception::class]);
+            return back()->withInput()->withErrors(['correo_institucional' => 'No se pudo enviar el código en este momento. Verifique su correo o intente más tarde.']);
+        }
         return back()->withInput()->with('status', 'Enviamos un código de 6 dígitos a su correo institucional.');
     }
 
