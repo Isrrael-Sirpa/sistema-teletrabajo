@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\OrganizationalUnitType;
+use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\OrganizationalUnit;
 use App\Models\SolicitudEstudiante;
@@ -23,7 +24,11 @@ class SolicitudEstudianteController extends Controller
 {
     public function create()
     {
-        return view('student-requests.create', ['careers' => config('institutional_careers')]);
+        return view('student-requests.create', [
+            'careers' => config('institutional_careers'),
+            'verifiedEmail' => session('student_request_verified_email'),
+            'verificationExpires' => session('student_request_verified_expires'),
+        ]);
     }
 
     public function sendCode(Request $request): RedirectResponse
@@ -33,6 +38,7 @@ class SolicitudEstudianteController extends Controller
             'website' => ['nullable', 'size:0'],
         ]);
         if ($request->filled('website')) abort(422);
+        $request->session()->forget(['student_request_verified_email', 'student_request_verified_expires']);
         $code = (string) random_int(100000, 999999);
         $email = strtolower($validated['correo_institucional']);
         $request->session()->put('student_request_otp', [
@@ -41,14 +47,8 @@ class SolicitudEstudianteController extends Controller
             'expires' => now()->addMinutes(10)->timestamp,
         ]);
 
-        if (app()->environment('local')) {
-            Log::info('Código OTP para solicitud estudiantil', ['correo' => $email, 'codigo' => $code]);
-            return back()->withInput()->with('otp_dev_code', $code)->with('status', 'Código generado. En desarrollo, revise el aviso y laravel.log.');
-        }
-
         if (in_array(config('mail.default'), ['log', 'array'], true)) {
             $request->session()->forget('student_request_otp');
-            Log::error('OTP email was not sent because the mailer is configured for log or array.', ['correo' => $email]);
             return back()->withInput()->withErrors(['correo_institucional' => 'No se pudo enviar el código en este momento. Intente más tarde o comuníquese con soporte.']);
         }
 
@@ -64,14 +64,43 @@ class SolicitudEstudianteController extends Controller
         return back()->withInput()->with('status', 'Enviamos un código de 6 dígitos a su correo institucional.');
     }
 
+    public function verifyCode(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'correo_institucional' => ['required', 'email:rfc', 'max:190', 'regex:/^[A-Z0-9._%+-]+@umsa\\.bo$/i'],
+            'codigo_otp' => ['required', 'digits:6'],
+            'website' => ['nullable', 'size:0'],
+        ]);
+        if ($request->filled('website')) abort(422);
+
+        $otp = $request->session()->get('student_request_otp');
+        $email = strtolower($validated['correo_institucional']);
+        if (! is_array($otp)
+            || ! hash_equals((string) ($otp['email'] ?? ''), $email)
+            || (int) ($otp['expires'] ?? 0) < now()->timestamp
+            || ! hash_equals((string) ($otp['hash'] ?? ''), hash('sha256', $validated['codigo_otp']))) {
+            $request->session()->forget(['student_request_otp', 'student_request_verified_email', 'student_request_verified_expires']);
+            return back()->withInput()->withErrors(['codigo_otp' => 'El código es incorrecto o venció. Solicite uno nuevo.']);
+        }
+
+        $request->session()->put([
+            'student_request_verified_email' => $email,
+            'student_request_verified_expires' => (int) $otp['expires'],
+        ]);
+
+        return back()->withInput()->with('status', 'Correo institucional confirmado. Ya puede completar el detalle de la solicitud.');
+    }
+
     public function store(StoreSolicitudEstudianteRequest $request): RedirectResponse
     {
         if ($request->filled('website')) abort(422);
         $otp = $request->session()->get('student_request_otp');
+        $email = strtolower($request->string('correo_institucional')->toString());
         abort_unless(is_array($otp)
-            && hash_equals((string) ($otp['email'] ?? ''), strtolower($request->string('correo_institucional')->toString()))
+            && hash_equals((string) ($otp['email'] ?? ''), $email)
             && (int) ($otp['expires'] ?? 0) >= now()->timestamp
-            && hash_equals((string) ($otp['hash'] ?? ''), hash('sha256', $request->string('codigo_otp')->toString())), 422, 'El código OTP es incorrecto o venció.');
+            && hash_equals((string) session('student_request_verified_email', ''), $email)
+            && (int) session('student_request_verified_expires', 0) >= now()->timestamp, 422, 'Confirme el código de su correo institucional antes de registrar la solicitud.');
 
         $unit = $this->destinationUnit($request->string('unidad_destino')->toString(), $request->string('carrera')->toString());
         if (! $unit) {
@@ -97,15 +126,19 @@ class SolicitudEstudianteController extends Controller
             'archivo_path' => $path,
             'ip_origen' => $request->ip() ?? '0.0.0.0',
         ]);
-        $recipients = User::query()
-            ->where('status', UserStatus::ACTIVE->value)
-            ->where(function ($query) use ($unit): void {
-                $query->where('organizational_unit_id', $unit->getKey());
-                if ($unit->acronym === 'DCOMP') {
-                    $query->orWhereHas('roles', fn ($roles) => $roles->where('name', 'administrator'));
-                }
-            })
-            ->get();
+        $recipientRole = match (true) {
+            $unit->acronym === 'DCOMP' => RoleName::ADMINISTRATOR,
+            $unit->type === OrganizationalUnitType::VICE_DEAN_OFFICE => RoleName::CO_ADMINISTRATOR,
+            $unit->type === OrganizationalUnitType::CAREER => RoleName::CAREER_HEAD,
+            default => null,
+        };
+        $recipients = $recipientRole
+            ? User::query()
+                ->where('status', UserStatus::ACTIVE->value)
+                ->where('organizational_unit_id', $unit->getKey())
+                ->whereHas('roles', fn ($roles) => $roles->where('name', $recipientRole->value))
+                ->get()
+            : collect();
         $notificationFailed = false;
         foreach ($recipients as $recipient) {
             try {
@@ -120,6 +153,7 @@ class SolicitudEstudianteController extends Controller
             }
         }
         $request->session()->forget('student_request_otp');
+        $request->session()->forget(['student_request_verified_email', 'student_request_verified_expires']);
         $status = $recipients->isEmpty()
             ? 'Su solicitud fue registrada, pero la unidad todavía no tiene cuentas activas para recibir el aviso.'
             : ($notificationFailed

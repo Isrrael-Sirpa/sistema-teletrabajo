@@ -5,6 +5,19 @@ import './institutional-ui';
 import './report-export';
 
 document.addEventListener('DOMContentLoaded', () => {
+    const themeToggle = document.querySelector('[data-theme-toggle]');
+    const syncThemeToggle = () => {
+        const isDark = document.documentElement.classList.contains('dark');
+        themeToggle?.setAttribute('aria-label', isDark ? 'Activar modo claro' : 'Activar modo oscuro');
+        themeToggle?.setAttribute('title', isDark ? 'Activar modo claro' : 'Activar modo oscuro');
+    };
+    syncThemeToggle();
+    themeToggle?.addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        try { localStorage.setItem('ft-theme', isDark ? 'dark' : 'light'); } catch (_) {}
+        syncThemeToggle();
+    });
+
     const returnAnchor = sessionStorage.getItem('ft-return-anchor');
     if (returnAnchor) {
         sessionStorage.removeItem('ft-return-anchor');

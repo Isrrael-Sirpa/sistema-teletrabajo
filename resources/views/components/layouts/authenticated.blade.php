@@ -97,6 +97,10 @@
                 </div>
 
                 <div class="flex shrink-0 items-center gap-2 sm:gap-4">
+                    <button type="button" class="ft-theme-toggle inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-slate-100" data-theme-toggle aria-label="Activar modo oscuro" title="Activar modo oscuro">
+                        <svg data-theme-sun class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+                        <svg data-theme-moon class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
+                    </button>
                     <a href="{{ route('notifications.index') }}" class="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100" aria-label="Notificaciones: {{ $navigationUnreadCount }} sin leer">
                         <x-ui.icon name="bell" />
                         @if($navigationUnreadCount > 0)<span class="absolute -right-0.5 -top-0.5 rounded-full bg-red-700 px-1.5 py-0.5 text-[.65rem] font-bold text-white">{{ $navigationUnreadCount > 99 ? '99+' : $navigationUnreadCount }}</span>@endif

@@ -4,7 +4,7 @@
             <div>
                 <p class="ft-eyebrow">Facultad de Tecnología</p>
                 <h1 class="ft-page-title">Control de correlativos</h1>
-                <p class="ft-page-description">La numeración corresponde a su unidad, tipo documental y gestión. Al reservar el siguiente número se crea el borrador con ese cite.</p>
+                <p class="ft-page-description">La numeración corresponde a su unidad. Al reservar el siguiente número se crea el borrador con ese cite.</p>
             </div>
         </header>
 
@@ -28,7 +28,7 @@
         @if($selectedType)
             <section class="grid gap-4 sm:grid-cols-2" aria-label="Resumen de la serie">
                 <div class="ft-card p-5"><p class="text-sm font-semibold text-slate-600">Último número reservado</p><p class="mt-2 text-3xl font-bold text-slate-950">{{ str_pad((string) $lastNumber, 4, '0', STR_PAD_LEFT) }}</p></div>
-                <div class="ft-card border-2 border-emerald-300 bg-emerald-50 p-5"><p class="text-sm font-semibold text-emerald-800">Siguiente número</p><p class="mt-2 text-3xl font-bold text-emerald-950">{{ str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT) }}</p><p class="mt-2 text-xs text-emerald-800">Se asignará automáticamente al reservar; no se puede elegir otro número.</p></div>
+                <div class="ft-card border-2 border-emerald-300 bg-emerald-50 p-5"><p class="text-sm font-semibold text-emerald-800">Siguiente número</p><p class="mt-2 text-3xl font-bold">{{ str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT) }}</p><p class="mt-2 text-xs text-emerald-800">Se asignará automáticamente al reservar; no se puede elegir otro número.</p></div>
             </section>
 
             <section class="ft-card p-4 sm:p-6" aria-labelledby="correlative-grid-title">

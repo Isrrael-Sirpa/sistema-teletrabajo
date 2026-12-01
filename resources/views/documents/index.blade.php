@@ -29,7 +29,7 @@
     @endphp
 
     <form method="GET" action="{{ route('documents.index') }}" class="ft-card mt-6 space-y-4 p-4 sm:p-5" aria-labelledby="document-search-title">
-        <div><h2 id="document-search-title" class="ft-form-section-title">Buscar y filtrar documentos</h2><p class="ft-field-help"></p></div>
+        <div><h2 id="document-search-title" class="ft-form-section-title ">Buscar y filtrar documentos</h2><p class="ft-field-help"></p></div>
         @if ($workFilter !== '')
             <input type="hidden" name="work" value="{{ $workFilter }}">
         @endif
@@ -48,7 +48,7 @@
         </div>
 
         <details @if($hasAdvancedFilters && blank($filters['q'] ?? null)) open @endif class="rounded-lg border border-slate-200">
-            <summary class="cursor-pointer px-4 py-3 text-sm font-bold text-[var(--ft-secondary)]">
+            <summary class="cursor-pointer px-4 py-3 text-sm font-bold text-[var(--ft-secondary)] dark:text-white">
                 Más filtros
                 @if ($hasAdvancedFilters)
                     <span class="ft-badge ml-2 bg-blue-100 text-blue-900">En uso</span>

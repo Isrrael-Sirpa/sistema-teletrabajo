@@ -30,6 +30,7 @@ Route::middleware('guest')->group(function (): void {
 
 Route::get('/solicitudes-estudiantes', [SolicitudEstudianteController::class, 'create'])->name('student-requests.create');
 Route::post('/solicitudes-estudiantes/codigo', [SolicitudEstudianteController::class, 'sendCode'])->middleware('student.requests.limit')->name('student-requests.code');
+Route::post('/solicitudes-estudiantes/codigo/confirmar', [SolicitudEstudianteController::class, 'verifyCode'])->middleware('student.requests.limit')->name('student-requests.verify-code');
 Route::post('/solicitudes-estudiantes', [SolicitudEstudianteController::class, 'store'])->middleware('student.requests.limit')->name('student-requests.store');
 
 Route::middleware(['auth', 'active.user'])->group(function (): void {

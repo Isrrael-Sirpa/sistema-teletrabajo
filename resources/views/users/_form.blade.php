@@ -100,28 +100,108 @@
     </div>
 
     @if (! $managedUser)
-        <fieldset class="rounded-xl border border-slate-200 p-4">
-            <legend class="px-1 text-sm font-bold text-slate-800">Contraseña inicial</legend>
-            <p id="password-help" class="mb-4 text-sm text-slate-600">Debe tener al menos 8 caracteres, mayúsculas, minúsculas, números y símbolos.</p>
-            <div class="grid gap-5 sm:grid-cols-2">
-                <div>
-                    <label for="password" class="block text-sm font-semibold text-slate-800">Contraseña</label>
-                    <div class="relative mt-2">
-                        <input id="password" name="password" type="password" required minlength="8" autocomplete="new-password" aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}" aria-describedby="password-help{{ $errors->has('password') ? ' password-error' : '' }}" class="block min-h-12 w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-3.5 pr-12 text-base text-slate-950 shadow-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20">
-                        <button type="button" data-password-toggle aria-controls="password" aria-label="Mostrar contraseña" aria-pressed="false" class="absolute inset-y-0 right-0 grid w-12 place-items-center text-slate-600 hover:text-[var(--ft-primary)] focus:outline-none focus:ring-2 focus:ring-blue-600" hidden><span data-password-eye-visible><x-ui.icon name="eye" /></span><span data-password-eye-hidden hidden><x-ui.icon name="eye-off" /></span></button>
-                    </div>
-                    @error('password')<p id="password-error" class="ft-field-error">{{ $message }}</p>@enderror
-                </div>
-                <div>
-                    <label for="password_confirmation" class="block text-sm font-semibold text-slate-800">Confirmar contraseña</label>
-                    <div class="relative mt-2">
-                        <input id="password_confirmation" name="password_confirmation" type="password" required minlength="8" autocomplete="new-password" aria-invalid="{{ $errors->has('password_confirmation') ? 'true' : 'false' }}" @error('password_confirmation') aria-describedby="password-confirmation-error" @enderror class="block min-h-12 w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-3.5 pr-12 text-base text-slate-950 shadow-sm focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20">
-                        <button type="button" data-password-toggle aria-controls="password_confirmation" aria-label="Mostrar contraseña" aria-pressed="false" class="absolute inset-y-0 right-0 grid w-12 place-items-center text-slate-600 hover:text-[var(--ft-primary)] focus:outline-none focus:ring-2 focus:ring-blue-600" hidden><span data-password-eye-visible><x-ui.icon name="eye" /></span><span data-password-eye-hidden hidden><x-ui.icon name="eye-off" /></span></button>
-                    </div>
-                    @error('password_confirmation')<p id="password-confirmation-error" class="ft-field-error">{{ $message }}</p>@enderror
-                </div>
+
+   <style>
+    /* Fuerza el color blanco del ojo en modo oscuro sin importar cómo esté configurado tu tema */
+    .dark .btn-ojo-password,
+    [data-theme="dark"] .btn-ojo-password {
+        color: #ffffff !important;
+    }
+    .btn-ojo-password svg {
+        stroke: currentColor !important;
+    }
+  </style>
+
+    <fieldset class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+    <legend class="px-1 text-sm font-bold text-slate-800 dark:text-slate-200">Contraseña inicial</legend>
+    <p id="password-help" class="mb-4 text-sm text-slate-600 dark:text-slate-400">Debe tener al menos 8 caracteres, mayúsculas, minúsculas, números y símbolos.</p>
+    <div class="grid gap-5 sm:grid-cols-2">
+        <!-- CAMPO 1: Contraseña -->
+        <div>
+            <label for="password" class="block text-sm font-semibold text-slate-800 dark:text-slate-200">Contraseña</label>
+            <div class="relative mt-2">
+                <input id="password" name="password" type="password" oninput="validarCoincidencia()" required minlength="8" autocomplete="new-password" aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}" aria-describedby="password-help{{ $errors->has('password') ? ' password-error' : '' }}" class="block min-h-12 w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-3.5 pr-12 text-base text-slate-950 shadow-sm focus:outline-none dark:border-slate-700 dark:bg-[#0F153D] dark:text-white">
+                <button type="button" onclick="togglePassword(this)" aria-controls="password" aria-label="Mostrar contraseña" aria-pressed="false" style="right: 16px;" class="btn-ojo-password absolute inset-y-0 flex items-center text-[var(--ft-secondary)]">
+                    <svg data-eye-open xmlns="http://w3.org" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                    </svg>
+                    <svg data-eye-closed xmlns="http://w3.org" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="hidden h-5 w-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2 10c2.5 3.5 6 5 10 5s7.5-1.5 10-5" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v3.5M7.5 14l-1.5 3M16.5 14l1.5 3M4 12l-2 2.5M20 12l2 2.5" />
+                    </svg>
+                </button>
             </div>
-        </fieldset>
+            @error('password')<p id="password-error" class="ft-field-error">{{ $message }}</p>@enderror
+        </div>
+
+        <!-- CAMPO 2: Confirmar contraseña -->
+        <div>
+            <label for="password_confirmation" class="block text-sm font-semibold text-slate-800 dark:text-slate-200">Confirmar contraseña</label>
+            <div class="relative mt-2">
+                <input id="password_confirmation" name="password_confirmation" type="password" oninput="validarCoincidencia()" required minlength="8" autocomplete="new-password" aria-invalid="{{ $errors->has('password_confirmation') ? 'true' : 'false' }}" class="block min-h-12 w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-3.5 pr-12 text-base text-slate-950 shadow-sm transition-colors focus:outline-none dark:border-slate-700 dark:bg-[#0F153D] dark:text-white">
+                <button type="button" onclick="togglePassword(this)" aria-controls="password_confirmation" aria-label="Mostrar contraseña" aria-pressed="false" style="right: 16px;" class="btn-ojo-password absolute inset-y-0 flex items-center text-[var(--ft-secondary)]">
+                    <svg data-eye-open xmlns="http://w3.org" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 0 1 0-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178Z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                    </svg>
+                    <svg data-eye-closed xmlns="http://w3.org" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="hidden h-5 w-5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2 10c2.5 3.5 6 5 10 5s7.5-1.5 10-5" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v3.5M7.5 14l-1.5 3M16.5 14l1.5 3M4 12l-2 2.5M20 12l2 2.5" />
+                    </svg>
+                </button>
+            </div>
+            @error('password_confirmation')<p id="password-confirmation-error" class="ft-field-error">{{ $message }}</p>@enderror
+        </div>
+    </div>
+</fieldset>
+
+<script>
+    function togglePassword(btn) {
+        const input = btn.parentElement.querySelector('input');
+        const eyeOpen = btn.querySelector('[data-eye-open]');
+        const eyeClosed = btn.querySelector('[data-eye-closed]');
+
+        if (input.type === 'password') {
+            input.type = 'text';
+            eyeOpen.classList.add('hidden');
+            eyeClosed.classList.remove('hidden');
+        } else {
+            input.type = 'password';
+            eyeOpen.classList.remove('hidden');
+            eyeClosed.classList.add('hidden');
+        }
+    }
+
+    function validarCoincidencia() {
+        const pass = document.getElementById('password');
+        const confirm = document.getElementById('password_confirmation');
+        const esOscuro = document.documentElement.classList.contains('dark') ||
+                         document.documentElement.getAttribute('data-theme') === 'dark' ||
+                         document.body.classList.contains('dark');
+
+        if (confirm.value === '') {
+            confirm.style.setProperty('border-color', '', 'important');
+            confirm.style.setProperty('box-shadow', '', 'important');
+            return;
+        }
+
+        if (pass.value === confirm.value) {
+            // Verde esmeralda brillante (#34d399) en oscuro / (#10b981) en claro
+            const verde = esOscuro ? '#34d399' : '#10b981';
+            const sombraVerde = esOscuro ? '0 0 0 3px rgba(52, 211, 153, 0.35)' : '0 0 0 3px rgba(16, 185, 129, 0.25)';
+            confirm.style.setProperty('border-color', verde, 'important');
+            confirm.style.setProperty('box-shadow', sombraVerde, 'important');
+        } else {
+            // Rojo coral brillante (#ff5252) en oscuro / (#ef4444) en claro
+            const rojo = esOscuro ? '#ff5252' : '#ef4444';
+            const sombraRoja = esOscuro ? '0 0 0 3px rgba(255, 82, 82, 0.35)' : '0 0 0 3px rgba(239, 68, 68, 0.25)';
+            confirm.style.setProperty('border-color', rojo, 'important');
+            confirm.style.setProperty('box-shadow', sombraRoja, 'important');
+        }
+    }
+</script>
+
     @else
         <p class="ft-alert ft-alert-info">{{ ($canResetPasswords ?? false) ? 'La contraseña no cambia al guardar este formulario. Utilice la acción separada de restablecimiento cuando sea necesario.' : 'No puede cambiar la contraseña desde este formulario. Para solicitar un cambio, comuníquese con el Departamento de Computación.' }}</p>
     @endif

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\OrganizationalUnitType;
+use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\OrganizationalUnit;
 use App\Models\SolicitudEstudiante;
@@ -22,9 +23,16 @@ class SolicitudEstudianteAccessService
 
         $unit = $user->organizationalUnit;
         $role = $user->roleName();
+        $isAllowedHead = match ($role) {
+            RoleName::CAREER_HEAD => $unit?->type === OrganizationalUnitType::CAREER,
+            RoleName::CO_ADMINISTRATOR => $unit?->type === OrganizationalUnitType::VICE_DEAN_OFFICE,
+            default => false,
+        };
+
         if ($user->status !== UserStatus::ACTIVE || ! $unit?->is_active
+            || ! $isAllowedHead
             || ! $role?->acceptsUnit($unit->type, $unit->acronym)
-            || ! ($role->isUnitResponsible() || in_array($role->value, ['co_administrator', 'secretary', 'secretary_assistant'], true))) {
+            || ! $user->isResponsibleForUnit((int) $unit->getKey())) {
             return [];
         }
 

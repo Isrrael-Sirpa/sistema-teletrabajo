@@ -1,7 +1,7 @@
 <x-layouts.authenticated :title="'Solicitud estudiantil — '.config('app.name')">
     <div class="ft-page">
         <header class="ft-page-header">
-            <div><p class="ft-section-heading">{{ $solicitud->destinationUnit?->name }}</p><h1 class="ft-page-title">{{ $solicitud->asunto }}</h1><p class="ft-page-description">Solicitud estudiantil recibida sin cite.</p></div>
+            <div><p class="ft-section-heading">{{ $solicitud->destinationUnit?->name }}</p><h1 class="ft-page-title">{{ $solicitud->asunto }}</h1><p class="ft-page-description">Solicitud estudiantil recibida.</p></div>
             <a href="{{ route('documents.index') }}" class="ft-button-primary self-start">Volver a documentos</a>
         </header>
         <section class="ft-card p-5 sm:p-7" aria-labelledby="request-document-title">

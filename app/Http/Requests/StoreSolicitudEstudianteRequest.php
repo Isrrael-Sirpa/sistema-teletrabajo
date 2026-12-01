@@ -23,7 +23,6 @@ class StoreSolicitudEstudianteRequest extends FormRequest
             'unidad_destino' => ['required', 'string', 'max:120'],
             'asunto' => ['required', 'string', 'min:4', 'max:180'],
             'archivo' => ['required', 'file', 'mimes:pdf', 'max:5120'],
-            'codigo_otp' => ['required', 'digits:6'],
             'website' => ['nullable', 'size:0'],
         ];
     }
