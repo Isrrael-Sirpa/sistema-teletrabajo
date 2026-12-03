@@ -67,7 +67,7 @@
             @if ($isDraft && $document->documentType->uses_correlative && $document->code && in_array($document->authorization_status, [App\Enums\OutgoingAuthorizationStatus::NOT_REQUESTED, App\Enums\OutgoingAuthorizationStatus::RETURNED], true))
                 <a href="{{ route('documents.template.download', $document) }}" class="ft-button-secondary shrink-0 whitespace-nowrap text-sm">Descargar planilla Word</a>
             @endif
-            <a href="{{ route('documents.index') }}" class="ft-button-secondary dark:text-white shrink-0 whitespace-nowrap text-sm">Volver a documentos</a>
+            <a href="{{ route('documents.index') }}" class="ft-button-secondary shrink-0 whitespace-nowrap text-sm">Volver a documentos</a>
         </div>
     </div>
 

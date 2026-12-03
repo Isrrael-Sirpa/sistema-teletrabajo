@@ -6,7 +6,8 @@
                 <p class="mt-4 text-[.7rem] font-bold uppercase tracking-[.16em] text-blue-200 sm:mt-7 sm:text-xs sm:tracking-[.2em]">Universidad Mayor de San Andrés</p>
                 <p class="mt-1 text-xl font-bold tracking-tight sm:mt-2 sm:text-3xl">Facultad de Tecnología</p>
                 <div class="mx-auto mt-4 h-1 w-12 rounded-full bg-[var(--ft-light-blue)] sm:mt-7" aria-hidden="true"></div>
-                <h1 class="mt-4 max-w-lg text-2xl font-bold leading-tight tracking-tight sm:mt-7 sm:text-4xl">Sistema de Gestión Documental</h1>
+                <h1 class="mt-4 max-w-lg text-4xl font-black leading-none tracking-[0.18em] sm:mt-7 sm:text-6xl lg:text-6xl">SIRA</h1>
+                <p class="mt-4 hidden max-w-md text-sm leading-7 text-blue-100 sm:block sm:text-base">Sistema Integral de Registro Administrativo </p>
                 <p class="mt-4 hidden max-w-md text-sm leading-7 text-blue-100 sm:block sm:text-base">Un espacio claro y seguro para gestionar el trabajo documental de nuestra Facultad.</p>
             </div>
             <p class="relative z-10 mx-auto mt-12 hidden w-full max-w-md text-center text-sm leading-6 text-blue-200 lg:block">Ciencia, cálculo y jerarquía — Adelante Tecnología</p>
