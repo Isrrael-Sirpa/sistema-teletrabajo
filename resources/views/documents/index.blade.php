@@ -1,4 +1,4 @@
-<x-layouts.authenticated title="Documentos">
+﻿<x-layouts.authenticated title="Documentos">
     <header class="ft-page-header">
         <h1 class="ft-page-title">Documentos</h1>
         @can('create', App\Models\Document::class)
@@ -145,7 +145,7 @@
                         @foreach ($entries as $entry)
                         <tr role="row">
                             <td role="cell" data-label="Documento" class="px-5 py-4">
-                                <p class="text-xs font-bold text-[var(--ft-secondary)]">{{ $entry['kind'] === 'student_request' ? '' : ($entry['code'] ?? 'Borrador sin código') }}</p>
+                                <p class="ft-document-code text-xs font-bold text-[var(--ft-secondary)]">{{ $entry['kind'] === 'student_request' ? '' : ($entry['code'] ?? 'Borrador sin código') }}</p>
                                 <a href="{{ $entry['url'] }}" class="mt-1 block max-w-sm break-words font-bold text-slate-900 underline-offset-4 hover:underline">{{ $entry['subject'] }}</a>
                                 <p class="mt-1 text-xs text-slate-500">{{ $entry['subtitle'] }}</p>
                             </td>

@@ -22,6 +22,13 @@ use Throwable;
 
 class SolicitudEstudianteController extends Controller
 {
+    private const EMAIL_VALIDATION_MESSAGES = [
+        'correo_institucional.required' => 'Ingrese su correo institucional.',
+        'correo_institucional.email' => 'Ingrese un correo electrónico válido.',
+        'correo_institucional.max' => 'El correo institucional no puede superar 190 caracteres.',
+        'correo_institucional.regex' => 'Correo no válido. Use su correo institucional terminado en @umsa.bo.',
+    ];
+
     public function create()
     {
         return view('student-requests.create', [
@@ -36,7 +43,7 @@ class SolicitudEstudianteController extends Controller
         $validated = $request->validate([
             'correo_institucional' => ['required', 'email:rfc', 'max:190', 'regex:/^[A-Z0-9._%+-]+@umsa\.bo$/i'],
             'website' => ['nullable', 'size:0'],
-        ]);
+        ], self::EMAIL_VALIDATION_MESSAGES);
         if ($request->filled('website')) abort(422);
         $request->session()->forget(['student_request_verified_email', 'student_request_verified_expires']);
         $code = (string) random_int(100000, 999999);
@@ -70,6 +77,9 @@ class SolicitudEstudianteController extends Controller
             'correo_institucional' => ['required', 'email:rfc', 'max:190', 'regex:/^[A-Z0-9._%+-]+@umsa\\.bo$/i'],
             'codigo_otp' => ['required', 'digits:6'],
             'website' => ['nullable', 'size:0'],
+        ], self::EMAIL_VALIDATION_MESSAGES + [
+            'codigo_otp.required' => 'Ingrese el código de verificación.',
+            'codigo_otp.digits' => 'El código debe tener 6 números.',
         ]);
         if ($request->filled('website')) abort(422);
 
@@ -192,9 +202,9 @@ class SolicitudEstudianteController extends Controller
 
     private function destinationUnit(string $destination, string $career): ?OrganizationalUnit
     {
-        if ($destination === 'Departamento de Computación') return OrganizationalUnit::query()->active()->where('type', OrganizationalUnitType::DEPARTMENT)->where('acronym', 'DCOMP')->first();
-        if ($destination === 'Vicedecanato') return OrganizationalUnit::query()->active()->where('type', OrganizationalUnitType::VICE_DEAN_OFFICE)->first();
-        if ($destination === 'Dirección de Carrera: '.$career) return OrganizationalUnit::query()->active()->careers()->where('acronym', $career)->first();
+        if ($destination === 'DCOMP') return OrganizationalUnit::query()->active()->where('type', OrganizationalUnitType::DEPARTMENT)->where('acronym', 'DCOMP')->first();
+        if ($destination === 'VICEDEC') return OrganizationalUnit::query()->active()->where('type', OrganizationalUnitType::VICE_DEAN_OFFICE)->where('acronym', 'VICEDEC')->first();
+        if ($destination === 'career:'.$career) return OrganizationalUnit::query()->active()->careers()->where('acronym', $career)->first();
         return null;
     }
 }

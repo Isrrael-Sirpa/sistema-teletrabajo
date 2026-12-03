@@ -1,6 +1,6 @@
 <x-layouts.app :title="'Iniciar sesión — '.config('app.name')">
     <main id="contenido-principal" class="grid min-h-screen bg-[var(--ft-background)] lg:grid-cols-[minmax(22rem,44%)_1fr]">
-        <section class="relative flex flex-col justify-between overflow-hidden bg-[var(--ft-primary)] px-6 py-6 text-white sm:px-10 sm:py-8 lg:min-h-screen lg:px-14 lg:py-12" aria-label="Identidad institucional">
+        <section class="relative flex flex-col justify-between overflow-hidden bg-[image:var(--ft-primaryl)] px-6 py-6 text-white sm:px-10 sm:py-8 lg:min-h-screen lg:px-14 lg:py-12" aria-label="Identidad institucional">
             <div class="relative z-10 flex flex-1 flex-col items-center justify-center text-center">
                 <x-ui.brand-logos class="login-brand-logos mx-auto gap-5 sm:gap-7" />
                 <p class="mt-4 text-[.7rem] font-bold uppercase tracking-[.16em] text-blue-200 sm:mt-7 sm:text-xs sm:tracking-[.2em]">Universidad Mayor de San Andrés</p>

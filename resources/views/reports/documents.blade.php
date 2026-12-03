@@ -6,7 +6,7 @@
                 <h1 class="ft-page-title">Reportes documentales</h1>
                 <p class="ft-page-description">Consulte, filtre y exporte información documental autorizada.</p>
             </div>
-            <a href="{{ route('correspondence-book.index') }}" class="ft-button-secondary">Libro de correspondencia</a>
+            <a href="{{ route('correspondence-book.index') }}" class="ft-button-primary">Libro de correspondencia</a>
         </header>
 
         @if ($errors->has('export'))
@@ -108,9 +108,8 @@
             // Reuse the complete filtered aggregates, never just this page's rows.
             $statusCounts = collect($summaries['statuses'])->pluck('count', 'label');
         @endphp
-        <section aria-labelledby="report-summary-title">
+        <section class="ft-report-results" aria-labelledby="report-summary-title">
             <h2 id="report-summary-title" class="ft-form-section-title">Resultados</h2>
-            <p class="ft-field-help">Totales de los resultados filtrados, según su estado actual.</p>
             <dl class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div class="ft-card border-t-4 border-t-institutional-700 p-4"><dt class="text-sm font-semibold text-slate-600">Total de documentos y solicitudes</dt><dd class="mt-2 text-2xl font-bold text-institutional-900">{{ number_format($reportEntries->total(), 0, ',', '.') }} <span class="text-sm font-medium">{{ $reportEntries->total() === 1 ? 'registro' : 'registros' }}</span></dd></div>
                 @foreach ([App\Enums\DocumentStatus::SENT, App\Enums\DocumentStatus::DRAFT, App\Enums\DocumentStatus::ANNULLED] as $status)

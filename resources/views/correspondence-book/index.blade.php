@@ -6,7 +6,7 @@
                 <h1 class="ft-page-title">Libro de correspondencia</h1>
                 <p class="ft-page-description">Relación cronológica de la correspondencia enviada y recibida. Cada fila representa un despacho a un destinatario.</p>
             </div>
-            <a href="{{ route('reports.documents.index') }}" class="ft-button-secondary">Volver a reportes</a>
+            <a href="{{ route('reports.documents.index') }}" class="ft-button-primary">Volver a reportes</a>
         </header>
 
         <form method="GET" action="{{ route('correspondence-book.index') }}" class="ft-card p-4 sm:p-5" aria-label="Filtros del libro de correspondencia">

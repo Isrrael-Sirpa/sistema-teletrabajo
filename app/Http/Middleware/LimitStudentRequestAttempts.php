@@ -17,17 +17,17 @@ class LimitStudentRequestAttempts
         $identity = $email !== '' ? hash('sha256', $email) : hash('sha256', (string) ($request->ip() ?? 'unknown'));
         $key = 'student-requests:'.$request->route()->getName().':'.$identity;
 
-        if ($this->limiter->tooManyAttempts($key, 2)) {
+        if ($this->limiter->tooManyAttempts($key, 3)) {
             $minutes = max(1, (int) ceil($this->limiter->availableIn($key) / 60));
             $time = $minutes === 1 ? '1 minuto' : "{$minutes} minutos";
 
             return redirect()->back()->withInput()->with(
                 'student_request_throttle_notice',
-                "Este correo ya realizó dos intentos. Podrá volver a intentarlo en {$time}.",
+                "Este correo ya realizó tres intentos. Podrá volver a intentarlo en {$time}.",
             );
         }
 
-        $this->limiter->hit($key, 1800);
+        $this->limiter->hit($key, 600);
 
         return $next($request);
     }

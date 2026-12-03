@@ -41,7 +41,7 @@
 <x-layouts.authenticated :title="$document->subject" :career-unit="$document->originUnit->type === App\Enums\OrganizationalUnitType::CAREER ? $document->originUnit : null">
     <div class="ft-page-header">
         <div>
-            <p class="ft-section-heading">{{ $document->code ?? 'Documento sin correlativo' }}</p>
+            <p class="ft-section-heading ft-document-code">{{ $document->code ?? 'Documento sin correlativo' }}</p>
             <h1 class="ft-page-title max-w-4xl">{{ $document->subject }}</h1>
             <div class="mt-3 flex flex-wrap gap-2">
                 <x-ui.status-badge :status="$document->general_status" />
@@ -67,7 +67,7 @@
             @if ($isDraft && $document->documentType->uses_correlative && $document->code && in_array($document->authorization_status, [App\Enums\OutgoingAuthorizationStatus::NOT_REQUESTED, App\Enums\OutgoingAuthorizationStatus::RETURNED], true))
                 <a href="{{ route('documents.template.download', $document) }}" class="ft-button-secondary shrink-0 whitespace-nowrap text-sm">Descargar planilla Word</a>
             @endif
-            <a href="{{ route('documents.index') }}" class="ft-button-secondary shrink-0 whitespace-nowrap text-sm">Volver a documentos</a>
+            <a href="{{ route('documents.index') }}" class="ft-button-secondary dark:text-white shrink-0 whitespace-nowrap text-sm">Volver a documentos</a>
         </div>
     </div>
 

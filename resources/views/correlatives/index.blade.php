@@ -40,7 +40,7 @@
                         <form method="POST" action="{{ route('correlatives.reserve', [], false) }}">@csrf<input type="hidden" name="document_type" value="{{ $selectedType->public_id }}"><button type="submit" class="ft-button-primary">Reservar siguiente número</button></form>
                     @endif
                 </div>
-                @if($pendingReservation)<p class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">Tiene pendiente el cite {{ $pendingReservation->code }}. Debe completar o enviar ese documento antes de reservar otro número.</p>@endif
+                @if($pendingReservation)<p class="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">Tiene pendiente el cite {{ $pendingReservation->code }}. Debe completar o enviar ese documento antes de reservar otro número.</p>@endif
                 <div class="mt-5 grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 xl:grid-cols-12">
                     @foreach($numbers as $item)
                         @php
@@ -51,7 +51,7 @@
                                 <span class="rounded-lg border border-slate-300 bg-slate-100 p-3 text-center text-sm font-bold text-slate-600 line-through">{{ str_pad((string) $item['number'], 4, '0', STR_PAD_LEFT) }}</span>
                             @else
                                 <div class="group relative">
-                                    <span tabindex="0" class="block cursor-help rounded-lg border-2 border-red-300 bg-red-50 p-3 text-center text-sm font-bold text-red-900 outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/20">{{ str_pad((string) $item['number'], 4, '0', STR_PAD_LEFT) }}</span>
+                                    <span tabindex="0" class="block cursor-help rounded-lg border-2 border-red-300 bg-red-50 p-3 text-center text-sm font-bold text-red-600 outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/20">{{ str_pad((string) $item['number'], 4, '0', STR_PAD_LEFT) }}</span>
                                     @if($reserver)
                                         <div role="tooltip" class="pointer-events-none absolute bottom-full left-0 z-20 mb-2 hidden w-64 rounded-xl border border-slate-200 bg-white p-3 text-left text-sm shadow-xl group-hover:block group-focus-within:block">
                                             <p class="font-bold text-red-800">Reservado</p>

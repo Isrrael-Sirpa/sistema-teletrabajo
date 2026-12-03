@@ -20,6 +20,7 @@
 :root {
     color-scheme: light;
     --ft-primary: #8b0a1a;
+    --ft-primaryl: linear-gradient(180deg, #070b2b 0%, #131138 60%, #5e0814 100%);
     --ft-primary-hover: #6e0714;
     --ft-secondary: #070b2b;
     --ft-secondary-mid: #131138;
@@ -57,21 +58,21 @@
 
 html.dark {
     color-scheme: dark;
-    --ft-primary: #a81024;
+    --ft-primary: #db700b;
     --ft-primary-hover: #c21a32;
-    --ft-secondary: #070b2b;
+    --ft-secondary: #111827;
     --ft-secondary-mid: #131138;
-    --ft-secondary-wine: #5e0814;
+    --ft-secondary-wine: #a01d2e;
     --ft-accent: #d4af37;
-    --ft-background: #070b2b;
-    --ft-surface: #0f153d;
+    --ft-background: #111827;
+    --ft-surface: #454f92;
     --ft-text: #f8fafc;
     --ft-text-muted: #94a3b8;
     --ft-border: #30395f;
 }
 
 @layer base {
-    html { scroll-padding-top: 6rem; font-size: 16px;}
+    html { scroll-padding-top: 6rem; font-size: 18px;}
     body { overflow-wrap: break-word; }
     button, summary, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
     :focus-visible {
@@ -100,7 +101,7 @@ html.dark {
     .ft-sidebar :focus-visible { outline-color: #fff; }
     .ft-header { min-height: 4.5rem; background: var(--ft-surface); border-bottom: 1px solid var(--ft-border); }
     .ft-page { width: min(100%, 90rem); margin-inline: auto; padding: 1.5rem 1rem 4rem; }
-    .ft-card { background: var(--ft-surface); border: 1px solid var(--ft-border); border-radius: .75rem; box-shadow: 0 2px 12px rgba(7,11,43,.07); transition: border-color .18s, box-shadow .18s, background-color .18s; }
+    .ft-card { background: var(--ft-surface); border: 1px solid var(--ft-border); border-radius: .75rem; box-shadow: 0 2px 12px #1e2863; transition: border-color .18s, box-shadow .18s, background-color .18s; }
     .ft-card-accent { border-left: 4px solid var(--career-primary); }
     .ft-wordmark { display: inline-flex; flex: none; width: 2.8rem; height: 3rem; flex-direction: column; align-items: center; justify-content: center; border: 1px solid #ffffff40; border-radius: .625rem; background: #ffffff0d; font-size: 1.25rem; font-weight: 800; line-height: 1.1; letter-spacing: -.04em; }
     .ft-wordmark > span { margin-top: .25rem; font-size: .5rem; letter-spacing: .16em; }
@@ -155,10 +156,15 @@ html.dark {
     .ft-file-viewer-content { flex: 1; min-height: 0; overflow: auto; background: #edf0f3; }
     .ft-file-viewer-content iframe { display: block; width: 100%; height: 100%; border: 0; }
     .ft-file-viewer-content img { display: block; max-width: 100%; height: auto; margin: auto; }
-    .ft-button-primary { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: .625rem 1rem; border-radius: .625rem; background: var(--ft-primary); color: #fff; font-weight: 700; transition: background-color .18s, box-shadow .18s, transform .15s; }
+    .ft-button-primary, .ft-button-secondary { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: .625rem 1rem; border-radius: .625rem; font-size: .875rem; line-height: 1.25rem; font-weight: 700; text-decoration: none; transition: background-color .18s, border-color .18s, box-shadow .18s, color .18s, transform .15s; }
+    .ft-button-primary { background: var(--ft-primary); color: #fff; }
     .ft-button-primary:hover { background: var(--ft-primary-hover); box-shadow: 0 4px 12px color-mix(in srgb, var(--ft-primary) 24%, transparent); }
     .ft-button-primary:active { transform: translateY(1px); }
-    .ft-button-secondary { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: .625rem 1rem; border: 1px solid var(--ft-border); border-radius: .625rem; background: var(--ft-surface); color: var(--ft-primary); font-weight: 700; transition: background-color .18s, border-color .18s, box-shadow .18s; }
+    .ft-button-secondary { border: 1px solid var(--ft-border); background: var(--ft-surface); color: var(--ft-primary); }
+    .ft-workspace :is(a, button, input[type='submit'], input[type='button']).ft-button-primary:disabled,
+    .ft-workspace :is(a, button, input[type='submit'], input[type='button']).ft-button-secondary:disabled { cursor: not-allowed; opacity: .55; }
+    .ft-workspace :is(a, button).ft-button-primary:focus-visible,
+    .ft-workspace :is(a, button).ft-button-secondary:focus-visible { outline-offset: 3px; }
     .ft-button-secondary:hover { background: color-mix(in srgb, var(--ft-primary) 6%, var(--ft-surface)); border-color: var(--ft-primary); box-shadow: 0 2px 8px color-mix(in srgb, var(--ft-secondary) 10%, transparent); }
     .ft-badge { display: inline-flex; align-items: center; border-radius: 999px; padding: .3rem .7rem; font-size: .72rem; line-height: 1.2; font-weight: 750; white-space: nowrap; }
     .ft-badge[data-status='draft'], .ft-badge[data-status='prepared'] { background: #edf0f3; color: #3c4654; }
@@ -182,6 +188,11 @@ html.dark {
     .ft-step[data-state='current'] { color: var(--career-action); }
     .ft-workspace .bg-institutional-700 { background: var(--ft-primary); }
     .ft-workspace .hover\:bg-institutional-900:hover { background: var(--ft-primary-hover); }
+}
+
+/* Mantiene la sombra de las tarjetas de Documentos en los paneles de todos los módulos. */
+.ft-workspace :is(section, form, article, details, div)[class~='shadow-sm'] {
+    box-shadow: 0 2px 12px #1e2863;
 }
 
 
@@ -228,6 +239,8 @@ html.dark .ft-empty-state :is(h2, h3, strong) { color: #f8fafc; }
 html.dark .ft-page-description, html.dark .ft-field-help, html.dark .ft-breadcrumb,
 html.dark .ft-workspace-footer, html.dark .ft-data-table th { color: #cbd5e1; }
 html.dark .ft-eyebrow { color: #d4af37; }
+html.dark .ft-document-code { color: #f8fafc !important; }
+html.dark .ft-report-results .ft-card { border-color: #db700b !important; }
 html.dark .ft-workspace thead, html.dark .ft-data-table thead { background: #131a46; }
 html.dark .ft-workspace tbody tr:hover, html.dark .ft-data-table tbody tr:hover { background: #19204d; }
 html.dark input:not([type='checkbox']):not([type='radio']), html.dark select, html.dark textarea {
@@ -298,3 +311,11 @@ html:not(.dark) .ft-workspace [class~='focus:ring-blue-600/20']:focus { --tw-rin
 /* Preserve the password match feedback over Tailwind's focus and dark-mode rules. */
 [data-user-form] #password_confirmation { transition: border-color .18s, box-shadow .18s; }
 html.dark [data-user-form] #password_confirmation { color: #f8fafc !important; }
+
+/* Keep the report result cards' accent visible above generic dark border overrides. */
+html.dark .ft-workspace .ft-report-results .ft-card { border-color: #db700b !important; }
+html.dark .ft-workspace .ft-topbar-hover:hover,
+html.dark .ft-workspace .ft-topbar-hover:focus-visible,
+html.dark .ft-workspace [data-profile-menu][open] > .ft-topbar-hover { background-color: #db700b !important; color: #fff !important; }
+html.dark .ft-workspace [data-profile-menu] > .ft-topbar-hover:is(:hover, :focus-visible) > span:not(.ft-profile-avatar),
+html.dark .ft-workspace [data-profile-menu][open] > .ft-topbar-hover > span:not(.ft-profile-avatar) { color: #fff !important; }

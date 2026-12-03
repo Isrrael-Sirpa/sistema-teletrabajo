@@ -29,7 +29,7 @@
     @if ($globalDashboard)
         <section class="mt-8" aria-labelledby="summary-title">
             <h2 id="summary-title" class="mt-1 text-xl font-bold text-[var(--ft-primary)]">Resumen institucional</h2>
-            <p class="mt-2 text-sm leading-6 text-slate-600">Seleccione una categoría. Las cifras corresponden a toda la Facultad.</p>
+            <p class="mt-2 text-sm leading-6 text-slate-600">Las cifras corresponden a toda la Facultad.</p>
             <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 @foreach ($cards as $card)
                     <a href="{{ $card['url'] }}" class="ft-card ft-card-accent group flex min-h-44 flex-col p-5 transition hover:-translate-y-0.5 hover:shadow-md" aria-label="{{ $card['label'] }}: {{ $card['count'] }}. Abrir listado relacionado"><div class="flex items-start justify-between gap-3"><span class="grid h-9 w-9 place-items-center rounded-lg bg-[var(--career-background)] text-[var(--career-primary)] dark:text-white "><x-ui.icon name="documents" /></span>@if($card['tone'] === 'danger')<span class="ft-badge bg-red-50 text-red-900">Vencido</span>@elseif($card['tone'] === 'warning')<span class="ft-badge bg-amber-50 text-amber-900">Próximo</span>@endif</div><div class="mt-4 flex items-baseline gap-2"><span class="text-3xl font-bold tracking-tight text-[var(--ft-primary)]">{{ $card['count'] }}</span><span class="text-sm font-bold text-slate-800">{{ $card['label'] }}</span></div><p class="mt-1 text-sm leading-5 text-slate-600">{{ $card['description'] }}</p><span class="mt-auto pt-3 text-sm font-bold text-[var(--ft-secondary)] dark:text-white group-hover:underline ">Abrir listado <span aria-hidden="true">→</span></span></a>
@@ -41,7 +41,7 @@
     <section class="mt-8" aria-labelledby="attention-title">
         <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div><p class="ft-eyebrow">Por dónde empezar</p><h2 id="attention-title" class="mt-1 text-xl font-bold text-[var(--ft-primary)]">{{ $role === App\Enums\RoleName::EXTRA ? 'Documentos autorizados recientes' : 'Necesitan su atención' }}</h2></div>
-            @can('viewAny', App\Models\Document::class)<a href="{{ route('documents.index') }}" class="text-sm font-bold text-[var(--ft-secondary)] underline-offset-4 hover:underline">Ver todos los documentos <span aria-hidden="true">→</span></a>@endcan
+            @can('viewAny', App\Models\Document::class)<a href="{{ route('documents.index') }}" class="text-sm font-bold text-[var(--ft-secondary)] dark:text-white underline-offset-4 hover:underline">Ver todos los documentos <span aria-hidden="true">→</span></a>@endcan
         </div>
         <div class="ft-card overflow-hidden">
             @if ($role !== App\Enums\RoleName::EXTRA)
