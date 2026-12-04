@@ -30,11 +30,12 @@ class DocumentReportService
     {
         $query = $this->search->query($user, Arr::except($filters, [
             'report', 'period_from', 'period_to', 'page',
-        ]), includeTasks: false);
+        ]));
 
-        $this->applyReport($query, (string) ($filters['report'] ?? 'summary'));
+        $this->applyReport($query, $user, (string) ($filters['report'] ?? 'summary'));
         $this->applyPeriod(
             $query,
+            $user,
             (string) ($filters['report'] ?? 'summary'),
             $filters['period_from'] ?? null,
             $filters['period_to'] ?? null,
@@ -117,18 +118,18 @@ class DocumentReportService
     }
 
     /** @param Collection<int, Document> $documents */
-    public function csvDocuments(Collection $documents): string
+    public function csvDocuments(Collection $documents, ?Collection $studentRequests = null): string
     {
         $stream = fopen('php://temp', 'w+b');
         fwrite($stream, "\xEF\xBB\xBF");
         fputcsv($stream, $this->presentation->headers(), ';', '"', '', "\r\n");
 
-        foreach ($documents as $document) {
+        foreach ($this->presentation->orderedValues($documents, $studentRequests ?? collect()) as $values) {
             fputcsv($stream, array_map(
                 fn (mixed $value): string => $this->safeCsvCell(
                     $value instanceof CarbonInterface ? $value->format('d/m/Y H:i') : $value,
                 ),
-                $this->presentation->values($document),
+                $values,
             ), ';', '"', '', "\r\n");
         }
 
@@ -155,11 +156,15 @@ class DocumentReportService
     }
 
     /** @param Builder<Document> $query */
-    private function applyReport(Builder $query, string $report): void
+    private function applyReport(Builder $query, User $user, string $report): void
     {
+        $unitId = $user->hasInstitutionalGlobalScope() ? null : $user->organizational_unit_id;
+
         match ($report) {
-            'sent' => $query->whereNotNull('sent_at'),
-            'received' => $query->whereHas('recipients', fn (Builder $recipients) => $recipients->whereNotNull('received_at')),
+            'sent' => $query->whereNotNull('sent_at')->when($unitId, fn (Builder $documents) => $documents->where('origin_unit_id', $unitId)),
+            'received' => $query->whereHas('recipients', fn (Builder $recipients) => $recipients
+                ->whereNotNull('received_at')
+                ->when($unitId, fn (Builder $destinations) => $destinations->where('unit_id', $unitId))),
             'approved' => $query->where('general_status', DocumentStatus::APPROVED->value),
             'returned' => $query->where('general_status', DocumentStatus::RETURNED->value),
             'rejected' => $query->where('general_status', DocumentStatus::REJECTED->value),
@@ -170,15 +175,19 @@ class DocumentReportService
     }
 
     /** @param Builder<Document> $query */
-    private function applyPeriod(Builder $query, string $report, mixed $from, mixed $to): void
+    private function applyPeriod(Builder $query, User $user, string $report, mixed $from, mixed $to): void
     {
         if (! filled($from) && ! filled($to)) {
             return;
         }
 
         if ($report === 'received') {
-            $query->whereHas('recipients', function (Builder $recipients) use ($from, $to): void {
+            $unitId = $user->hasInstitutionalGlobalScope() ? null : $user->organizational_unit_id;
+            $query->whereHas('recipients', function (Builder $recipients) use ($from, $to, $unitId): void {
                 $recipients->whereNotNull('received_at');
+                if ($unitId) {
+                    $recipients->where('unit_id', $unitId);
+                }
                 $this->dateRange($recipients, 'received_at', $from, $to);
             });
 

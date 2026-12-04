@@ -7,6 +7,7 @@ use App\Enums\DocumentPriority;
 use App\Enums\DocumentRecipientStatus;
 use App\Enums\DocumentStatus;
 use App\Models\Document;
+use App\Models\SolicitudEstudiante;
 use App\Services\DocumentDeadlineService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -75,6 +76,40 @@ class DocumentReportPresentation
             $this->deadlines->status($document)->label(),
             (int) $document->recipients_count,
         ];
+    }
+
+    /** @return list<string|int|CarbonImmutable> */
+    public function studentRequestValues(SolicitudEstudiante $request): array
+    {
+        return [
+            '',
+            'Solicitud estudiantil',
+            $request->asunto,
+            $request->careerUnit?->name ?? $request->carrera,
+            $request->nombre_completo,
+            ucfirst($request->estado).' · Destino: '.($request->destinationUnit?->name ?? 'Unidad destinataria'),
+            '—',
+            '—',
+            CarbonImmutable::instance($request->created_at)->setTimezone($this->deadlines->timezone()),
+            '—',
+            'Sin fecha límite',
+            0,
+        ];
+    }
+
+    /** @param Collection<int, Document> $documents @param Collection<int, SolicitudEstudiante> $studentRequests @return Collection<int, list<mixed>> */
+    public function orderedValues(Collection $documents, Collection $studentRequests): Collection
+    {
+        $rows = $documents->map(fn (Document $document): array => [
+            'at' => $document->sent_at ?? $document->created_at,
+            'values' => $this->values($document),
+        ])->concat($studentRequests->map(fn (SolicitudEstudiante $request): array => [
+            'at' => $request->created_at,
+            'values' => $this->studentRequestValues($request),
+        ]));
+
+        return $rows->sortByDesc(fn (array $row) => $row['at']->getTimestamp())
+            ->values()->map(fn (array $row): array => $row['values']);
     }
 
     /**

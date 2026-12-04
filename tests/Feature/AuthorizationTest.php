@@ -108,11 +108,14 @@ class AuthorizationTest extends TestCase
         $this->assertFalse($role->hasPermissionTo(PermissionName::DOCUMENTS_ANNUL->value));
     }
 
-    public function test_extra_has_only_document_view_and_download_permissions(): void
+    public function test_extra_only_has_explicit_document_access_and_assigned_activity_permissions(): void
     {
         $this->assertRoleHasExactly(RoleName::EXTRA, [
             PermissionName::DOCUMENTS_VIEW->value,
             PermissionName::DOCUMENTS_DOWNLOAD->value,
+            PermissionName::ACTIVITIES_VIEW->value,
+            PermissionName::ACTIVITIES_PROGRESS->value,
+            PermissionName::ACTIVITIES_SUBMIT->value,
         ]);
 
         $role = Role::findByName(RoleName::EXTRA->value);

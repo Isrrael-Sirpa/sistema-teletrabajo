@@ -46,7 +46,7 @@ class UserManagementTest extends TestCase
             ->assertOk()->assertSee($coAdministrator->email)->assertSee($secretary->email);
 
         $this->actingAs($coAdministrator)->get(route('users.index'))
-            ->assertOk()->assertSee($administrator->email)->assertSee($secretary->email);
+            ->assertForbidden();
     }
 
     public function test_career_head_only_lists_and_views_users_from_own_career(): void
@@ -66,10 +66,15 @@ class UserManagementTest extends TestCase
     public function test_administrator_can_create_each_institutional_role(): void
     {
         $administrator = $this->userWithRole(RoleName::ADMINISTRATOR);
-        $kardex = OrganizationalUnit::query()->where('type', OrganizationalUnitType::KARDEX)->sole();
+        $computing = OrganizationalUnit::query()->where('acronym', 'DCOMP')->sole();
+        $deanOffice = OrganizationalUnit::query()->where('type', OrganizationalUnitType::DEAN_OFFICE)->sole();
 
-        foreach (RoleName::cases() as $index => $role) {
-            $unit = $role === RoleName::KARDEX_HEAD ? $kardex : $this->careerA;
+        foreach (array_filter(RoleName::cases(), fn (RoleName $role) => $role->isAssignable()) as $index => $role) {
+            $unit = match ($role) {
+                RoleName::ADMINISTRATOR => $computing,
+                RoleName::CO_ADMINISTRATOR => $deanOffice,
+                default => $this->careerA,
+            };
             $response = $this->actingAs($administrator)->post(route('users.store'), [
                 'name' => 'Usuario '.$role->label(),
                 'email' => "rol{$index}@test.local",
@@ -83,7 +88,7 @@ class UserManagementTest extends TestCase
             $created = User::query()->where('email', "rol{$index}@test.local")->firstOrFail();
             $response->assertRedirect(route('users.show', $created));
             $this->assertTrue($created->hasRole($role->value));
-            $this->assertSame($role->isGlobal() ? null : $unit->id, $created->organizational_unit_id);
+            $this->assertSame($unit->id, $created->organizational_unit_id);
             $this->assertTrue(Hash::check('Clave#Segura2026', $created->password));
         }
     }
@@ -122,35 +127,27 @@ class UserManagementTest extends TestCase
             ->assertSessionHasErrors('organizational_unit_id');
     }
 
-    public function test_unit_roles_require_an_active_unit_and_global_roles_store_null_unit(): void
+    public function test_every_role_requires_a_compatible_active_unit(): void
     {
         $administrator = $this->userWithRole(RoleName::ADMINISTRATOR);
 
-        foreach ([RoleName::CAREER_HEAD, RoleName::KARDEX_HEAD, RoleName::SECRETARY, RoleName::SECRETARY_ASSISTANT, RoleName::EXTRA] as $index => $role) {
+        foreach (array_filter(RoleName::cases(), fn (RoleName $role) => $role->isAssignable()) as $index => $role) {
             $payload = $this->validPayload($role, null, "sinunidad{$index}@test.local");
 
             $this->actingAs($administrator)->post(route('users.store'), $payload)
                 ->assertSessionHasErrors('organizational_unit_id');
         }
 
-        foreach ([RoleName::ADMINISTRATOR, RoleName::CO_ADMINISTRATOR] as $index => $role) {
-            $this->actingAs($administrator)->post(route('users.store'), [
-                ...$this->validPayload($role, $this->careerA, "global{$index}@test.local"),
-            ])->assertRedirect();
-
-            $this->assertNull(User::query()->where('email', "global{$index}@test.local")->sole()->organizational_unit_id);
-        }
     }
 
     public function test_unit_responsible_must_match_its_unit_and_team_units_must_be_active(): void
     {
         $administrator = $this->userWithRole(RoleName::ADMINISTRATOR);
-        $kardex = OrganizationalUnit::query()->where('type', OrganizationalUnitType::KARDEX)->sole();
         $this->careerB->update(['is_active' => false]);
 
         foreach ([
-            [RoleName::CAREER_HEAD, $kardex],
-            [RoleName::KARDEX_HEAD, $this->careerA],
+            [RoleName::ADMINISTRATOR, $this->careerA],
+            [RoleName::CO_ADMINISTRATOR, $this->careerA],
             [RoleName::EXTRA, $this->careerB],
         ] as $index => [$role, $invalidUnit]) {
             $this->actingAs($administrator)
@@ -159,20 +156,20 @@ class UserManagementTest extends TestCase
         }
     }
 
-    public function test_kardex_has_one_active_responsible_who_can_configure_its_team(): void
+    public function test_any_operational_unit_has_one_responsible_who_can_configure_its_team(): void
     {
         $administrator = $this->userWithRole(RoleName::ADMINISTRATOR);
-        $kardex = OrganizationalUnit::query()->where('type', OrganizationalUnitType::KARDEX)->sole();
-        $head = $this->userWithRole(RoleName::KARDEX_HEAD, $kardex);
+        $unit = OrganizationalUnit::query()->where('acronym', 'DMB')->sole();
+        $head = $this->userWithRole(RoleName::CAREER_HEAD, $unit);
 
-        $this->actingAs($administrator)->get(route('users.create'))->assertSee('Encargado de Kardex')->assertSee($kardex->name);
-        $this->post(route('users.store'), $this->validPayload(RoleName::KARDEX_HEAD, $kardex, 'duplicado@test.local'))
+        $this->actingAs($administrator)->get(route('users.create'))->assertSee('Jefe o responsable de unidad')->assertSee($unit->name);
+        $this->actingAs($administrator)->post(route('users.store'), $this->validPayload(RoleName::CAREER_HEAD, $unit, 'duplicado@test.local'))
             ->assertSessionHasErrors('role');
 
         foreach (['secretaria1@test.local', 'secretaria2@test.local'] as $email) {
-            $this->actingAs($head)->post(route('users.store'), $this->validPayload(RoleName::SECRETARY, $kardex, $email))
+            $this->actingAs($head)->post(route('users.store'), $this->validPayload(RoleName::SECRETARY, $unit, $email))
                 ->assertSessionHasNoErrors();
-            $this->assertDatabaseHas('usuarios', ['email' => $email, 'organizational_unit_id' => $kardex->id]);
+            $this->assertDatabaseHas('usuarios', ['email' => $email, 'organizational_unit_id' => $unit->id]);
         }
 
         $this->post(route('users.store'), $this->validPayload(RoleName::SECRETARY, $this->careerA, 'otra@test.local'))
@@ -240,17 +237,18 @@ class UserManagementTest extends TestCase
         $administrator = $this->userWithRole(RoleName::ADMINISTRATOR);
         $secretary = $this->userWithRole(RoleName::SECRETARY, $this->careerA, 'cambiar@test.local');
 
+        $computing = OrganizationalUnit::query()->where('acronym', 'DCOMP')->sole();
         $this->actingAs($administrator)->put(route('users.update', $secretary), [
             'name' => $secretary->name,
             'email' => $secretary->email,
             'status' => UserStatus::ACTIVE->value,
             'role' => RoleName::ADMINISTRATOR->value,
-            'organizational_unit_id' => $this->careerA->id,
+            'organizational_unit_id' => $computing->id,
         ])->assertRedirect();
 
         $secretary->refresh();
         $this->assertTrue($secretary->hasRole(RoleName::ADMINISTRATOR->value));
-        $this->assertNull($secretary->organizational_unit_id);
+        $this->assertSame($computing->id, $secretary->organizational_unit_id);
 
         $this->actingAs($administrator)->put(route('users.update', $secretary), [
             'name' => $secretary->name,
@@ -272,9 +270,9 @@ class UserManagementTest extends TestCase
 
         $this->actingAs($administrator)
             ->post(route('users.store'), [
-                ...$this->validPayload(RoleName::CAREER_HEAD, $this->careerA, 'jefeinactivo@test.local'),
+            ...$this->validPayload(RoleName::CAREER_HEAD, $this->careerA, 'segundointento@test.local'),
                 'status' => UserStatus::INACTIVE->value,
-            ])->assertRedirect();
+            ])->assertSessionHasErrors('role');
     }
 
     public function test_co_administrator_cannot_modify_or_deactivate_an_administrator(): void
@@ -288,7 +286,8 @@ class UserManagementTest extends TestCase
 
     public function test_user_cannot_deactivate_self_or_change_own_role_and_status(): void
     {
-        $administrator = $this->userWithRole(RoleName::ADMINISTRATOR);
+        $computing = OrganizationalUnit::query()->where('acronym', 'DCOMP')->sole();
+        $administrator = $this->userWithRole(RoleName::ADMINISTRATOR, $computing);
 
         $this->actingAs($administrator)->patch(route('users.deactivate', $administrator))->assertForbidden();
 
@@ -297,6 +296,7 @@ class UserManagementTest extends TestCase
             'email' => $administrator->email,
             'status' => UserStatus::INACTIVE->value,
             'role' => RoleName::CO_ADMINISTRATOR->value,
+            'organizational_unit_id' => OrganizationalUnit::query()->where('type', OrganizationalUnitType::DEAN_OFFICE)->sole()->id,
         ])->assertSessionHasErrors('status');
     }
 

@@ -29,6 +29,9 @@ enum AuditAction: string
     case DOCUMENT_TYPE_DEACTIVATED = 'document_types.deactivated';
 
     case DOCUMENT_SENT = 'documents.sent';
+    case DOCUMENT_AUTHORIZATION_REQUESTED = 'documents.authorization_requested';
+    case DOCUMENT_AUTHORIZATION_APPROVED = 'documents.authorization_approved';
+    case DOCUMENT_AUTHORIZATION_RETURNED = 'documents.authorization_returned';
     case DOCUMENT_ANNULLED = 'documents.annulled';
     case REVIEW_TASK_ASSIGNED = 'review_tasks.assigned';
     case REVIEW_TASK_SUBMITTED = 'review_tasks.submitted';
@@ -39,9 +42,17 @@ enum AuditAction: string
     case ACCESS_GRANT_REVOKED = 'access_grants.revoked';
 
     case DELEGATION_CREATED = 'delegations.created';
+    case DELEGATION_UPDATED = 'delegations.updated';
     case DELEGATION_REVOKED = 'delegations.revoked';
 
     case REPORT_EXPORTED = 'reports.exported';
+
+    case ACTIVITY_CREATED = 'activities.created';
+    case ACTIVITY_PROGRESS_RECORDED = 'activities.progress_recorded';
+    case ACTIVITY_SUBMITTED = 'activities.submitted';
+    case ACTIVITY_OBSERVED = 'activities.observed';
+    case ACTIVITY_COMPLETED = 'activities.completed';
+    case ACTIVITY_CANCELLED = 'activities.cancelled';
 
     public function result(): AuditResult
     {
@@ -77,6 +88,9 @@ enum AuditAction: string
             self::DOCUMENT_TYPE_ACTIVATED => 'Tipo documental activado',
             self::DOCUMENT_TYPE_DEACTIVATED => 'Tipo documental desactivado',
             self::DOCUMENT_SENT => 'Documento enviado oficialmente',
+            self::DOCUMENT_AUTHORIZATION_REQUESTED => 'Autorización de salida solicitada',
+            self::DOCUMENT_AUTHORIZATION_APPROVED => 'Salida documental autorizada',
+            self::DOCUMENT_AUTHORIZATION_RETURNED => 'Autorización devuelta para corrección',
             self::DOCUMENT_ANNULLED => 'Documento anulado',
             self::REVIEW_TASK_ASSIGNED => 'Revisión interna asignada',
             self::REVIEW_TASK_SUBMITTED => 'Revisión interna entregada',
@@ -85,8 +99,15 @@ enum AuditAction: string
             self::ACCESS_GRANT_LEVEL_CHANGED => 'Nivel de acceso cambiado',
             self::ACCESS_GRANT_REVOKED => 'Acceso explícito revocado',
             self::DELEGATION_CREATED => 'Delegación temporal creada',
+            self::DELEGATION_UPDATED => 'Delegación temporal editada',
             self::DELEGATION_REVOKED => 'Delegación temporal revocada',
             self::REPORT_EXPORTED => 'Reporte documental exportado',
+            self::ACTIVITY_CREATED => 'Actividad asignada',
+            self::ACTIVITY_PROGRESS_RECORDED => 'Avance de actividad registrado',
+            self::ACTIVITY_SUBMITTED => 'Resultado de actividad presentado',
+            self::ACTIVITY_OBSERVED => 'Actividad devuelta con observaciones',
+            self::ACTIVITY_COMPLETED => 'Actividad concluida',
+            self::ACTIVITY_CANCELLED => 'Actividad cancelada',
         };
     }
 

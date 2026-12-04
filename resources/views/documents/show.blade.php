@@ -41,7 +41,7 @@
 <x-layouts.authenticated :title="$document->subject" :career-unit="$document->originUnit->type === App\Enums\OrganizationalUnitType::CAREER ? $document->originUnit : null">
     <div class="ft-page-header">
         <div>
-            <p class="ft-section-heading">{{ $document->code ?? 'Borrador sin código' }}</p>
+            <p class="ft-section-heading ft-document-code">{{ $document->code ?? 'Documento sin correlativo' }}</p>
             <h1 class="ft-page-title max-w-4xl">{{ $document->subject }}</h1>
             <div class="mt-3 flex flex-wrap gap-2">
                 <x-ui.status-badge :status="$document->general_status" />
@@ -57,11 +57,17 @@
             </div>
             <p class="mt-3 text-sm text-slate-600">{{ $document->documentType->name }} · Origen: {{ $document->originUnit->name }} · Creado el {{ $document->created_at->format('d/m/Y') }} · Límite: {{ $document->due_at?->timezone(config('app.timezone'))->format('d/m/Y') ?? 'sin fecha' }}</p>
         </div>
-        <div class="flex flex-wrap gap-2">
-            @can('update', $document)
-                <a href="{{ route('documents.edit', $document) }}" class="ft-button-primary">Editar borrador</a>
+        <div class="flex w-full flex-wrap items-start gap-2 sm:w-auto">
+            @can('create', App\Models\WorkActivity::class)
+                <a href="{{ route('activities.create', ['document' => $document->public_id]) }}" class="ft-button-secondary shrink-0 whitespace-nowrap text-sm">Asignar actividad vinculada</a>
             @endcan
-            <a href="{{ route('documents.index') }}" class="ft-button-secondary">Volver a documentos</a>
+            @can('update', $document)
+                <a href="{{ route('documents.edit', $document) }}" class="ft-button-primary shrink-0 whitespace-nowrap text-sm">Editar borrador</a>
+            @endcan
+            @if ($isDraft && $document->documentType->uses_correlative && $document->code && in_array($document->authorization_status, [App\Enums\OutgoingAuthorizationStatus::NOT_REQUESTED, App\Enums\OutgoingAuthorizationStatus::RETURNED], true))
+                <a href="{{ route('documents.template.download', $document) }}" class="ft-button-secondary shrink-0 whitespace-nowrap text-sm">Descargar planilla Word</a>
+            @endif
+            <a href="{{ route('documents.index') }}" class="ft-button-secondary shrink-0 whitespace-nowrap text-sm">Volver a documentos</a>
         </div>
     </div>
 
@@ -75,7 +81,6 @@
             <a href="#document-data-title" class="ft-button-secondary shrink-0">Información</a>
             <a href="#recipients-title" class="ft-button-secondary shrink-0">Destinatarios</a>
             <a href="#files-title" class="ft-button-secondary shrink-0">Archivos</a>
-            <a href="#history-title" class="ft-button-secondary shrink-0">Historial</a>
             @can('send', $document)<a href="#send-title" class="ft-button-primary shrink-0">Enviar</a>@endcan
         </nav>
         <p class="ft-alert ft-alert-info mt-3">El borrador aún no es un envío oficial. Complete los destinatarios, adjunte los archivos y revise el resumen en «Enviar».</p>
@@ -180,7 +185,7 @@
                     <a href="#files-title" data-file-viewer-open="{{ $documentFiles->first()->public_id }}" aria-haspopup="dialog" class="ft-button-secondary">Visualizar archivos</a>
                 @endif
                 @if ($summaryAction)
-                    <form id="destino-{{ $ownRecipient->id }}" tabindex="-1" class="scroll-mt-24" method="POST" action="{{ route('documents.recipients.transition', [$document, $ownRecipient, $summaryAction]) }}" @if ($summaryAction === 'approve') onsubmit="return confirm('¿Desea aprobar este documento? La decisión quedará registrada en el historial.');" @endif>
+                    <form id="destino-{{ $ownRecipient->id }}" tabindex="-1" class="scroll-mt-24" method="POST" action="{{ route('documents.recipients.transition', [$document, $ownRecipient, $summaryAction]) }}" @if ($summaryAction === 'approve') data-confirm-title="Aprobar documento" data-confirm-message="La decisión quedará registrada en el historial." @endif>
                         @csrf
                         @method('PATCH')
                         <input type="hidden" name="document_lock_version" value="{{ $document->lock_version }}">
@@ -209,7 +214,6 @@
                 @unless ($canObtainFiles && $documentFiles->isNotEmpty())
                     <a href="#files-title" class="ft-button-secondary">Ver archivos</a>
                 @endunless
-                <a href="#history-title" class="ft-button-secondary">Ver historial</a>
             </div>
         </section>
     @endif
@@ -239,7 +243,7 @@
             <h2 id="document-data-title" class="text-lg font-bold text-slate-950">Datos del documento</h2>
     @endunless
         <dl class="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Código oficial</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $document->code ?? 'Se asignará al enviar' }}</dd></div>
+            <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Cite</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $document->code ?? 'Sin correlativo' }}</dd>@if ($isDraft && $document->code)<p class="mt-1 text-xs text-slate-500">Reservado el {{ $document->correlative_reserved_at?->format('d/m/Y H:i') }}. El número no cambiará.</p>@elseif($isDraft && $document->documentType->uses_correlative)<p class="mt-1 text-xs text-slate-500">Debe reservar el cite desde Control de correlativos antes de enviar.</p>@endif</div>
             <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Tipo documental</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->documentType->name }}</dd></div>
             <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Unidad de origen</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->originUnit->name }}</dd></div>
             <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Creado por</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->creator->name }}</dd></div>
@@ -381,7 +385,7 @@
                                 <td role="cell" data-label="Acciones" class="px-4 py-4 text-right">
                                     <div class="flex flex-col items-end gap-2">
                                     @if ($canManageRecipients)
-                                        <form method="POST" action="{{ route('documents.recipients.destroy', $document) }}" data-recipient-operation="remove" onsubmit="return confirm('¿Quitar este destinatario del borrador?');">
+                                        <form method="POST" action="{{ route('documents.recipients.destroy', $document) }}" data-recipient-operation="remove" data-confirm-title="Quitar destinatario" data-confirm-message="Se retirará del borrador.">
                                             @csrf
                                             @method('DELETE')
                                             <input type="hidden" name="recipient_id" value="{{ $recipient->id }}">
@@ -411,7 +415,7 @@
                                     @endcan
 
                                     @can('approveRecipient', [$document, $recipient])
-                                        <form method="POST" action="{{ route('documents.recipients.transition', [$document, $recipient, 'approve']) }}" onsubmit="return confirm('¿Desea aprobar este documento para el destinatario indicado? La decisión quedará registrada en el historial.');">
+                                        <form method="POST" action="{{ route('documents.recipients.transition', [$document, $recipient, 'approve']) }}" data-confirm-title="Aprobar documento" data-confirm-message="La decisión quedará registrada en el historial.">
                                             @csrf
                                             @method('PATCH')
                                             <input type="hidden" name="document_lock_version" value="{{ $document->lock_version }}">
@@ -463,11 +467,13 @@
         @if ($canManageRecipients)
             <div class="mt-6 border-t border-slate-200 pt-6">
                 <h3 class="text-base font-bold text-slate-950">Destinatarios principales</h3>
-                <p class="mt-1 text-sm text-slate-600">Seleccione las carreras o Kardex que deben responder al documento. Cada unidad lo recibirá a través de su responsable.</p>
+                <p class="mt-1 text-sm text-slate-600">Seleccione las unidades o carreras que deben responder al documento. Cada unidad lo recibirá a través de su responsable.</p>
                 <form method="POST" action="{{ route('documents.recipients.store', $document) }}" data-multi-career-form class="mt-4 rounded-xl border border-blue-200 bg-blue-50/40 p-4">
                     @csrf
+                    <input type="hidden" name="recipient_type" value="unit">
+                    <input type="hidden" name="requires_response" value="1">
                     <input type="hidden" name="lock_version" value="{{ $document->lock_version }}" data-multi-career-lock-version>
-                    <label for="career_search" class="block text-sm font-bold text-slate-800">Buscar carrera o Kardex</label>
+                    <label for="career_search" class="block text-sm font-bold text-slate-800">Buscar unidad o carrera</label>
                     <input id="career_search" type="search" data-career-search placeholder="Escriba el nombre o la sigla" class="mt-2 block min-h-11 w-full rounded-lg border-slate-300 shadow-sm focus:border-blue-600 focus:ring-blue-600">
                     <fieldset class="mt-4">
                         <legend class="sr-only">Unidades destinatarias principales</legend>
@@ -475,7 +481,7 @@
                             @foreach ($recipientUnits as $unit)
                                 @php $existingUnitRecipient = $document->recipients->first(fn ($recipient) => $recipient->user_id === null && $recipient->unit_id === $unit->id); @endphp
                                 <label data-career-option class="flex min-h-12 items-start gap-3 rounded-lg border border-slate-200 bg-white px-3 py-3 text-sm text-slate-900 {{ $existingUnitRecipient ? 'opacity-70' : 'cursor-pointer hover:border-blue-500' }}">
-                                    <input type="checkbox" data-career-choice data-career-name="{{ $unit->name }}" value="{{ $unit->id }}" @checked($existingUnitRecipient) @disabled($existingUnitRecipient) class="mt-0.5 rounded border-slate-300 text-blue-700 focus:ring-blue-600">
+                                    <input type="checkbox" name="unit_ids[]" data-career-choice data-career-name="{{ $unit->name }}" value="{{ $unit->id }}" @checked($existingUnitRecipient) @disabled($existingUnitRecipient) class="mt-0.5 rounded border-slate-300 text-blue-700 focus:ring-blue-600">
                                     <span><span class="font-bold">{{ $unit->acronym }}</span> · {{ $unit->name }}@if ($existingUnitRecipient)<span class="block text-xs text-slate-600">{{ $existingUnitRecipient->requires_response ? 'Ya es destinatario principal' : 'Ya está como copia; cambie su finalidad arriba' }}</span>@endif</span>
                                 </label>
                             @endforeach
@@ -564,7 +570,7 @@
                         <p class="mt-1 text-sm leading-6 text-emerald-900">Revise los {{ $pendingCorrectionVersion->files->count() }} archivos en el historial de versiones. Solo al enviar la corrección volverán al flujo los destinatarios que devolvieron el documento.</p>
 
                         @can('sendCorrection', $document)
-                            <form method="POST" action="{{ route('documents.correction.send', $document) }}" class="mt-4" onsubmit="return confirm('¿Confirma el envío de esta corrección? Los destinatarios devueltos volverán al estado Enviado.');">
+                            <form method="POST" action="{{ route('documents.correction.send', $document) }}" class="mt-4" data-confirm-title="Enviar corrección" data-confirm-message="Los destinatarios devueltos volverán al estado Enviado.">
                                 @csrf
                                 <input type="hidden" name="document_lock_version" value="{{ $document->lock_version }}">
                                 <button type="submit" class="ft-button-primary">Enviar corrección</button>
@@ -605,7 +611,6 @@
                 Archivos adjuntos <span class="shrink-0 text-xs font-semibold text-slate-600">{{ $documentFiles->count() }} {{ $documentFiles->count() === 1 ? 'archivo' : 'archivos' }}</span>
             </summary>
     @endif
-        <p class="mt-2 text-sm leading-6 text-slate-600">Revise el contenido antes de enviar o tomar una decisión. La visualización y descarga requieren autorización.</p>
 
         @forelse ($document->versions->sortByDesc('version_number') as $version)
             <div id="version-{{ $version->version_number }}" class="mt-5 scroll-mt-24 overflow-hidden rounded-xl border border-slate-200">
@@ -633,7 +638,7 @@
                             <div class="flex flex-wrap gap-2">
                                 @include('documents.partials.file-actions', ['file' => $file])
                                 @if ($canManageFiles)
-                                    <form method="POST" action="{{ route('documents.files.destroy', [$document, $file]) }}" onsubmit="return confirm('¿Retirar este archivo del borrador?');">
+                                    <form method="POST" action="{{ route('documents.files.destroy', [$document, $file]) }}" data-confirm-title="Retirar archivo" data-confirm-message="El archivo se retirará del borrador.">
                                         @csrf
                                         @method('DELETE')
                                         <input type="hidden" name="lock_version" value="{{ $document->lock_version }}">
@@ -650,7 +655,7 @@
         @endforelse
 
         @if ($canManageFiles)
-            <form method="POST" action="{{ route('documents.files.store', $document) }}" enctype="multipart/form-data" class="mt-6 border-t border-slate-200 pt-6" data-submit-label="Adjuntando archivos…">
+            <form method="POST" action="{{ route('documents.files.store', $document) }}" enctype="multipart/form-data" class="mt-6 border-t border-slate-200 pt-6" data-submit-label="Subiendo archivos…" data-return-anchor="files-title">
                 @csrf
                 <input type="hidden" name="lock_version" value="{{ $document->lock_version }}">
                 <label for="document_files" class="block text-sm font-bold text-slate-800">Seleccionar archivos</label>
@@ -670,7 +675,7 @@
                     Si la carga falla, seleccione los archivos nuevamente antes de reintentar.
                 </p>
                 @if ($errors->has('files') || $errors->has('files.*'))<p id="document-files-error" class="ft-field-error">{{ $errors->first('files') ?: $errors->first('files.*') }}</p>@endif
-                <button type="submit" class="ft-button-primary mt-4">Adjuntar archivos</button>
+                <button type="submit" class="ft-button-primary mt-4">Subir archivos</button>
             </form>
         @endif
     @if ($isDraft)
@@ -727,7 +732,7 @@
                                     </div>
                                 </form>
 
-                                <form method="POST" action="{{ route('documents.access-grants.destroy', [$document, $grant]) }}" class="rounded-lg border border-red-200 bg-red-50 p-3" onsubmit="return confirm('¿Confirma que desea revocar este acceso?');">
+                                <form method="POST" action="{{ route('documents.access-grants.destroy', [$document, $grant]) }}" class="rounded-lg border border-red-200 bg-red-50 p-3" data-confirm-title="Revocar acceso" data-confirm-message="La persona dejará de tener acceso al documento.">
                                     @csrf
                                     @method('DELETE')
                                     <label for="revocation_reason_{{ $grant->id }}" class="block text-xs font-bold text-red-900">Motivo de revocación</label>
@@ -768,7 +773,7 @@
                         <input id="access_ends_at" type="datetime-local" name="ends_at" value="{{ old('ends_at') }}" class="mt-2 block min-h-11 w-full rounded-lg border-slate-300 text-sm focus:border-blue-600 focus:ring-blue-600">
                     </div>
                 </div>
-                <p class="mt-3 text-xs leading-5 text-slate-600">“Ver” no permite descargar. “Ver y descargar” habilita ambos accesos. La vigencia se evalúa automáticamente en America/La_Paz.</p>
+                
                 <button type="submit" @disabled($eligibleAccessUsers->isEmpty()) class="ft-button-primary mt-4">Conceder acceso</button>
                 @if ($eligibleAccessUsers->isEmpty())
                     <p class="mt-2 text-xs font-semibold text-slate-600">No hay usuarios Extra activos y disponibles dentro de su ámbito.</p>
@@ -781,12 +786,65 @@
         @endif
     @endif
 
+    @if ($isDraft && $document->authorization_status !== App\Enums\OutgoingAuthorizationStatus::NOT_REQUIRED && ! $canSendWithoutAuthorization)
+        <section data-recipient-authorization class="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 sm:p-7" aria-labelledby="authorization-title">
+            <h2 id="authorization-title" class="text-lg font-bold text-amber-950">Autorización de salida</h2>
+            <p class="mt-2 text-sm text-amber-900">Estado: <strong>{{ $document->authorization_status->label() }}</strong></p>
+
+            @if ($document->authorization_note)
+                <div class="mt-4 rounded-xl bg-white p-4 text-sm text-slate-800">
+                    <p class="font-bold">Observación de la autoridad</p>
+                    <p class="mt-1 whitespace-pre-line">{{ $document->authorization_note }}</p>
+                </div>
+            @endif
+
+            @can('requestAuthorization', $document)
+                <form method="POST" action="{{ route('documents.authorization.request', $document) }}" class="mt-4">
+                    @csrf
+                    <input type="hidden" name="document_lock_version" value="{{ $document->lock_version }}">
+                    <button type="submit" @disabled($document->recipients->isEmpty()) class="ft-button-primary">Solicitar autorización</button>
+                    @if ($document->recipients->isEmpty())
+                        <p class="mt-2 text-xs font-semibold text-red-700">Agregue al menos un destinatario antes de solicitar autorización.</p>
+                    @endif
+                </form>
+            @endcan
+
+            @can('decideAuthorization', $document)
+                <div class="mt-4 grid gap-4 lg:grid-cols-2">
+                    <form method="POST" action="{{ route('documents.authorization.decide', [$document, 'approve']) }}" class="rounded-xl bg-white p-4">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="document_lock_version" value="{{ $document->lock_version }}">
+                        <label for="approval_note" class="block text-sm font-bold text-slate-800">Observación opcional</label>
+                        <textarea id="approval_note" name="authorization_note" rows="3" maxlength="2000" class="mt-2 block w-full rounded-lg border-slate-300 text-sm"></textarea>
+                        <button type="submit" class="ft-button-primary mt-3">Autorizar envío</button>
+                    </form>
+                    <form method="POST" action="{{ route('documents.authorization.decide', [$document, 'return']) }}" class="rounded-xl bg-white p-4">
+                        @csrf
+                        @method('PATCH')
+                        <input type="hidden" name="document_lock_version" value="{{ $document->lock_version }}">
+                        <label for="return_note" class="block text-sm font-bold text-slate-800">Corrección requerida</label>
+                        <textarea id="return_note" name="authorization_note" rows="3" required maxlength="2000" class="mt-2 block w-full rounded-lg border-slate-300 text-sm"></textarea>
+                        <button type="submit" class="ft-button-secondary mt-3">Devolver a Secretaría</button>
+                    </form>
+                </div>
+            @endcan
+
+            @if ($document->authorization_status === App\Enums\OutgoingAuthorizationStatus::PENDING)
+                <p class="mt-4 text-sm text-amber-900">La Secretaria no puede modificar ni enviar el borrador mientras espera la decisión.</p>
+            @elseif ($document->authorization_status === App\Enums\OutgoingAuthorizationStatus::APPROVED)
+                <p class="mt-4 text-sm text-emerald-800">Autorizado por {{ $document->authorizer?->name ?? 'la autoridad' }}. Ya puede realizarse el envío oficial.</p>
+            @endif
+        </section>
+    @endif
+
     @can('send', $document)
         <section class="mt-6 rounded-2xl border border-blue-200 bg-blue-50 p-5 sm:p-7" aria-labelledby="send-title">
             <h2 id="send-title" class="text-lg font-bold text-blue-950">Listo para enviar</h2>
-            <p class="mt-2 text-sm leading-6 text-blue-900">Revise el resumen antes de enviar. Esta acción asignará el código institucional y volverá inmutables los destinatarios y archivos de esta entrega.</p>
+            <p class="mt-2 text-sm leading-6 text-blue-900">{{ $canSendWithoutAuthorization ? 'Cuenta con una delegación temporal activa para enviar sin solicitar autorización previa. Revise el resumen antes de enviar.' : 'Revise el resumen antes de enviar. Los destinatarios y archivos quedarán inmutables en esta entrega.' }}</p>
             <dl data-recipient-send-summary class="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
                 <div><dt class="font-bold text-blue-950">Origen</dt><dd class="text-blue-900">{{ $document->originUnit->name }}</dd></div>
+                @if($document->documentType->uses_correlative)<div><dt class="font-bold text-blue-950">Cite reservado</dt><dd class="text-blue-900">{{ $document->code ?? 'Pendiente de reserva' }}</dd></div>@endif
                 <div><dt class="font-bold text-blue-950">Tipo</dt><dd class="text-blue-900">{{ $document->documentType->name }}</dd></div>
                 <div><dt class="font-bold text-blue-950">Asunto</dt><dd class="text-blue-900">{{ $document->subject }}</dd></div>
                 <div><dt class="font-bold text-blue-950">Destinatarios principales</dt><dd class="text-blue-900">{{ $mainRecipients->map(fn ($recipient) => $recipient->user?->name ?? $recipient->unit->name)->join(', ') ?: 'Ninguno' }}</dd></div>
@@ -808,7 +866,7 @@
             </div>
             <div data-recipient-send-controls>
             <a href="{{ route('documents.edit', $document) }}" class="ft-button-secondary mt-4">Volver y corregir</a>
-            <form method="POST" action="{{ route('documents.send', $document) }}" class="mt-5" onsubmit="return confirm('¿Confirma el envío oficial de este documento? Se asignará un código y ya no podrá modificar destinatarios ni archivos.');">
+            <form method="POST" action="{{ route('documents.send', $document) }}" class="mt-5" data-confirm-title="Enviar documento" data-confirm-message="Se asignará un código oficial y ya no podrá modificar destinatarios ni archivos.">
                 @csrf
                 <input type="hidden" name="document_lock_version" value="{{ $document->lock_version }}">
                 <button type="submit" @disabled($document->recipients->isEmpty()) class="ft-button-primary">Enviar documento</button>
@@ -829,7 +887,7 @@
                 <div><dt class="font-bold text-red-950">Código oficial</dt><dd class="text-red-900">{{ $document->code }}</dd></div>
                 <div><dt class="font-bold text-red-950">Estado actual</dt><dd class="text-red-900">{{ $document->general_status->label() }}</dd></div>
             </dl>
-            <form method="POST" action="{{ route('documents.annul', $document) }}" class="mt-5" onsubmit="return confirm('¿Desea anular este documento? Quedará sin efecto institucional y no podrá deshacerse. El expediente y su historial permanecerán conservados.');">
+            <form method="POST" action="{{ route('documents.annul', $document) }}" class="mt-5" data-confirm-title="Anular documento" data-confirm-message="Quedará sin efecto institucional. El expediente y su historial se conservarán.">
                 @csrf
                 <input type="hidden" name="document_lock_version" value="{{ $document->lock_version }}">
                 <label for="annulment_reason" class="block text-sm font-bold text-red-950">Motivo obligatorio</label>
@@ -840,78 +898,11 @@
         </section>
     @endcan
 
-    @if ($isDraft)
-        <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="history-title">
-            <h2 id="history-title" class="text-lg font-bold text-slate-950">Historial documental</h2>
-    @else
-        <details data-document-history @if (request()->filled('historial')) open @endif class="ft-card mt-6 p-5 sm:p-7">
-            <summary id="history-title" class="flex min-h-8 items-center justify-between gap-3 text-lg font-bold text-slate-950">
-                Historial documental <span class="shrink-0 text-xs font-semibold text-slate-600">{{ $history->total() }} {{ $history->total() === 1 ? 'evento' : 'eventos' }}</span>
-            </summary>
-            <p class="mt-2 text-sm text-slate-600">Abra esta sección para consultar la trazabilidad completa.</p>
-    @endif
-
-        <div class="mt-5">
-
-        @forelse ($history as $event)
-            <article class="relative ml-3 border-l-2 border-slate-200 pb-7 pl-7 last:pb-0">
-                <span class="absolute -left-[9px] top-1.5 h-4 w-4 rounded-full border-4 border-white {{ $event->event_type->isOfficial() ? 'bg-institutional-700' : 'bg-slate-500' }}" aria-hidden="true"></span>
-                <div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-                    <div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <h3 class="font-bold text-slate-950">{{ $event->event_type->label() }}</h3>
-                            <span class="rounded-full px-2 py-0.5 text-[11px] font-bold {{ $event->event_type->isOfficial() ? 'bg-blue-50 text-blue-800' : 'bg-slate-100 text-slate-700' }}">
-                                {{ $event->event_type->isOfficial() ? 'Evento oficial' : 'Preparación' }}
-                            </span>
-                        </div>
-                        <p class="mt-1 text-sm leading-6 text-slate-700">{{ $event->description() }}</p>
-
-                        @if ($event->reason)
-                            <div class="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-                                <span class="font-bold">Motivo:</span> {{ $event->reason }}
-                            </div>
-                        @endif
-
-                        @if (! empty($event->metadata['changed_fields']))
-                            <p class="mt-2 text-xs text-slate-600">Campos actualizados: {{ implode(', ', $event->metadata['changed_fields']) }}.</p>
-                        @endif
-                        @if ($event->event_type === App\Enums\DocumentEventType::DOCUMENT_SENT)
-                            <p class="mt-2 text-xs text-slate-600">Código {{ $event->metadata['code'] }} · {{ $event->metadata['recipient_count'] }} destinatarios · origen {{ $event->metadata['origin_unit'] }}.</p>
-                        @endif
-                        @if (in_array($event->event_type, [App\Enums\DocumentEventType::FILE_ADDED, App\Enums\DocumentEventType::FILE_REMOVED], true))
-                            <p class="mt-2 text-xs text-slate-600">Versión {{ $event->metadata['version'] }}.</p>
-                        @endif
-                        @if ($event->event_type === App\Enums\DocumentEventType::DOCUMENT_VERSION_CREATED)
-                            <p class="mt-2 text-xs text-slate-600">Versión {{ $event->metadata['version'] }} · {{ $event->metadata['file_count'] }} archivos.</p>
-                        @endif
-                        @if ($event->event_type === App\Enums\DocumentEventType::CORRECTION_SENT)
-                            <p class="mt-2 text-xs text-slate-600">Versión {{ $event->metadata['version'] }} · {{ $event->metadata['recipient_count'] }} destinatarios reincorporados al flujo.</p>
-                        @endif
-                    </div>
-                    <time datetime="{{ $event->occurred_at->toIso8601String() }}" class="shrink-0 text-xs font-semibold text-slate-500">
-                        {{ $event->occurred_at->timezone('America/La_Paz')->format('d/m/Y H:i:s') }}
-                    </time>
-                </div>
-            </article>
-        @empty
-            <div class="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-sm text-slate-600">Todavía no existen eventos documentales.</div>
-        @endforelse
-
-            @if ($history->hasPages())
-                <div class="mt-6 border-t border-slate-200 pt-5">{{ $history->fragment('history-title')->links() }}</div>
-            @endif
-        </div>
-    @if ($isDraft)
-        </section>
-    @else
-        </details>
-    @endif
-
     @can('discardDraft', $document)
         <section class="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5" aria-labelledby="discard-title">
             <h2 id="discard-title" class="font-bold text-red-950">Descartar borrador</h2>
             <p class="mt-2 text-sm leading-6 text-red-900">Esta acción retira el borrador de los listados normales, siempre que nunca haya sido enviado y no tenga información relacionada. Su trazabilidad se conserva.</p>
-            <form method="POST" action="{{ route('documents.discard', $document) }}" class="mt-4" onsubmit="return confirm('¿Confirma que desea descartar este borrador? Esta acción no se puede deshacer.');">
+            <form method="POST" action="{{ route('documents.discard', $document) }}" class="mt-4" data-confirm-title="Descartar borrador" data-confirm-message="El borrador dejará de aparecer en los listados normales.">
                 @csrf
                 @method('DELETE')
                 <button type="submit" class="inline-flex min-h-11 items-center justify-center rounded-lg bg-red-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-800">Descartar borrador</button>

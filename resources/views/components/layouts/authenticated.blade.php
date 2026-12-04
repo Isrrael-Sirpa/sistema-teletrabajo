@@ -3,20 +3,25 @@
 @php
     $viewer = auth()->user();
     $role = $viewer->roleName();
+    $profileSubtitle = $role === App\Enums\RoleName::ADMINISTRATOR ? $role->label() : $viewer->institutionalPosition();
     $activeCareer = $careerUnit ?? ($role?->requiresUnit() ? $viewer->organizationalUnit : null);
     $navigationUnreadCount = $unreadNotificationCount ?? $viewer->unreadNotifications()->count();
     $moduleTitle = $title ? str($title)->before(' — ')->toString() : 'Inicio';
     $section = match (true) {
         request()->routeIs('documents.*') => ['Documentos', route('documents.index')],
-        request()->routeIs('reviews.mine') => ['Mis tareas', route('reviews.mine')],
+        request()->routeIs('reviews.mine') => ['Revisiones asignadas', route('reviews.mine')],
         request()->routeIs('reviews.unit') => ['Revisiones de mi unidad', route('reviews.unit')],
+        request()->routeIs('activities.*') => ['Actividades de unidad', route('activities.index')],
         request()->routeIs('users.*') => ['Usuarios', route('users.index')],
         request()->routeIs('units.*') => ['Carreras y unidades', route('units.index')],
         request()->routeIs('document-types.*') => ['Tipos documentales', route('document-types.index')],
         request()->routeIs('delegations.*') => ['Delegaciones', route('delegations.index')],
+        request()->routeIs('correspondence-book.*') => ['Reportes', route('reports.documents.index')],
+        request()->routeIs('correlatives.*') => ['Control de correlativos', route('correlatives.index')],
         request()->routeIs('reports.*') => ['Reportes', route('reports.documents.index')],
         request()->routeIs('audit.*') => ['Auditoría', route('audit.index')],
         request()->routeIs('notifications.*') => ['Notificaciones', route('notifications.index')],
+        request()->routeIs('student-requests.*') => ['Documentos', route('documents.index')],
         default => null,
     };
 @endphp
@@ -43,22 +48,20 @@
                 @can('viewAny', App\Models\Document::class)
                     <p class="ft-nav-label">DOCUMENTOS</p>
                     <x-ui.nav-link :href="route('documents.index')" icon="documents" :active="request()->routeIs('documents.*') && ! request()->routeIs('documents.create')">Documentos</x-ui.nav-link>
-                    @if (App\Models\DocumentReviewTask::canBeAssignedTo($viewer))
-                        <x-ui.nav-link :href="route('reviews.mine')" icon="list" :active="request()->routeIs('reviews.mine')">Mis tareas</x-ui.nav-link>
-                    @elseif ($viewer->isResponsibleForUnit((int) $viewer->organizational_unit_id))
-                        <x-ui.nav-link :href="route('reviews.unit')" icon="list" :active="request()->routeIs('reviews.unit')">Revisiones de mi unidad</x-ui.nav-link>
-                    @endif
                     @can('create', App\Models\Document::class)
                         <x-ui.nav-link :href="route('documents.create')" icon="plus" :active="request()->routeIs('documents.create')">Nuevo documento</x-ui.nav-link>
                     @endcan
-                @else
-                    <p class="ft-nav-label">AVISOS</p>
+                    @if($role === App\Enums\RoleName::SECRETARY)
+                        <x-ui.nav-link :href="route('correlatives.index')" icon="list" :active="request()->routeIs('correlatives.*')">Control de correlativos</x-ui.nav-link>
+                    @endif
                 @endcan
-                <x-ui.nav-link :href="route('notifications.index')" icon="bell" :active="request()->routeIs('notifications.*')">Notificaciones @if($navigationUnreadCount > 0)<span class="ml-auto rounded-full bg-white/20 px-2 py-0.5 text-xs">{{ $navigationUnreadCount > 99 ? '99+' : $navigationUnreadCount }}</span>@endif</x-ui.nav-link>
-
-                @if($viewer->can('users.view') || $viewer->can('units.view') || $viewer->can('document_types.view') || $viewer->canAny(['delegations.manage_global', 'delegations.manage_unit']))
+                @can('viewAny', App\Models\WorkActivity::class)
+                    <p class="ft-nav-label">ACTIVIDADES</p>
+                    <x-ui.nav-link :href="route('activities.index')" icon="list" :active="request()->routeIs('activities.*')">Actividades de unidad</x-ui.nav-link>
+                @endcan
+                @if(Gate::allows('viewAny', App\Models\User::class) || $viewer->can('units.view') || $viewer->can('document_types.view') || $viewer->canAny(['delegations.manage_global', 'delegations.manage_unit']))
                     <p class="ft-nav-label">GESTIÓN</p>
-                    @can('users.view')<x-ui.nav-link :href="route('users.index')" icon="users" :active="request()->routeIs('users.*')">Usuarios</x-ui.nav-link>@endcan
+                    @can('viewAny', App\Models\User::class)<x-ui.nav-link :href="route('users.index')" icon="users" :active="request()->routeIs('users.*')">Usuarios</x-ui.nav-link>@endcan
                     @can('units.view')<x-ui.nav-link :href="route('units.index')" icon="building" :active="request()->routeIs('units.*')">Carreras y unidades</x-ui.nav-link>@endcan
                     @can('document_types.view')<x-ui.nav-link :href="route('document-types.index')" icon="list" :active="request()->routeIs('document-types.*')">Tipos documentales</x-ui.nav-link>@endcan
                     @canany(['delegations.manage_global', 'delegations.manage_unit'])<x-ui.nav-link :href="route('delegations.index')" icon="calendar" :active="request()->routeIs('delegations.*')">Delegaciones</x-ui.nav-link>@endcanany
@@ -66,7 +69,7 @@
 
                 @if($viewer->canAny(['reports.view_global', 'reports.view_unit']) || $viewer->can('audit.view'))
                     <p class="ft-nav-label">ANÁLISIS</p>
-                    @canany(['reports.view_global', 'reports.view_unit'])<x-ui.nav-link :href="route('reports.documents.index')" icon="chart" :active="request()->routeIs('reports.*')">Reportes</x-ui.nav-link>@endcanany
+                    @canany(['reports.view_global', 'reports.view_unit'])<x-ui.nav-link :href="route('reports.documents.index')" icon="chart" :active="request()->routeIs('reports.*') || request()->routeIs('correspondence-book.*')">Reportes</x-ui.nav-link>@endcanany
                     @can('audit.view')<x-ui.nav-link :href="route('audit.index')" icon="shield" :active="request()->routeIs('audit.*')">Auditoría</x-ui.nav-link>@endcan
                 @endif
             </nav>
@@ -94,19 +97,23 @@
                 </div>
 
                 <div class="flex shrink-0 items-center gap-2 sm:gap-4">
-                    <a href="{{ route('notifications.index') }}" class="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100" aria-label="Notificaciones: {{ $navigationUnreadCount }} sin leer">
+                    <button type="button" class="ft-theme-toggle ft-topbar-hover inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-slate-100" data-theme-toggle aria-label="Activar modo oscuro" title="Activar modo oscuro">
+                        <svg data-theme-sun class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+                        <svg data-theme-moon class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
+                    </button>
+                    <a href="{{ route('notifications.index') }}" class="ft-topbar-hover relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100" aria-label="Notificaciones: {{ $navigationUnreadCount }} sin leer">
                         <x-ui.icon name="bell" />
                         @if($navigationUnreadCount > 0)<span class="absolute -right-0.5 -top-0.5 rounded-full bg-red-700 px-1.5 py-0.5 text-[.65rem] font-bold text-white">{{ $navigationUnreadCount > 99 ? '99+' : $navigationUnreadCount }}</span>@endif
                     </a>
                     <details class="relative" data-profile-menu>
-                        <summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-1.5 hover:bg-slate-100 sm:gap-3">
-                            <span class="grid h-9 w-9 place-items-center rounded-full bg-institutional-100 text-sm font-bold text-institutional-900" aria-hidden="true">{{ mb_strtoupper(mb_substr($viewer->name, 0, 1)) }}</span>
-                            <span class="hidden max-w-36 text-left sm:block"><span class="block truncate text-xs font-bold text-slate-900">{{ $viewer->name }}</span><span class="block truncate text-xs text-slate-600">{{ $role?->label() ?? 'Usuario' }}</span></span>
+                        <summary class="ft-topbar-hover flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-1.5 hover:bg-slate-100 sm:gap-3">
+                            <span class="ft-profile-avatar grid h-9 w-9 place-items-center rounded-full bg-institutional-100 text-sm font-bold text-institutional-900" aria-hidden="true">{{ mb_strtoupper(mb_substr($viewer->name, 0, 1)) }}</span>
+                            <span class="hidden max-w-52 text-left sm:block"><span class="block truncate text-xs font-bold text-slate-900">{{ $viewer->displayName() }}</span><span class="block truncate text-xs text-slate-600">{{ $profileSubtitle }}</span></span>
                             <span class="sr-only">Menú de {{ $viewer->name }}</span>
                         </summary>
                         <div class="absolute right-0 z-50 mt-2 w-64 rounded-xl border border-slate-200 bg-white p-3 shadow-xl">
-                            <p class="break-words px-2 text-sm font-bold text-slate-900">{{ $viewer->name }}</p>
-                            <p class="px-2 text-xs text-slate-600">{{ $role?->label() ?? 'Usuario' }}</p>
+                            <p class="break-words px-2 text-sm font-bold text-slate-900">{{ $viewer->displayName() }}</p>
+                            <p class="px-2 text-xs text-slate-600">{{ $viewer->institutionalPosition() }}</p>
                             <p class="mt-1 break-all px-2 text-xs text-slate-500">{{ $viewer->email }}</p>
                             <form method="POST" action="{{ route('logout') }}" class="mt-3 border-t border-slate-200 pt-3">
                                 @csrf

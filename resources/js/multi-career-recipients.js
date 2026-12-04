@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const feedback = editor.querySelector('[data-recipient-feedback]');
     const retry = editor.querySelector('[data-recipient-sync]');
     const versionInput = form.querySelector('[data-multi-career-lock-version]');
-    const fragments = ['[data-recipient-list]', '[data-recipient-counts]', '[data-career-options]', '[data-copy-unit-options]', '[data-copy-person-options]', '[data-recipient-send-summary]', '[data-recipient-send-controls]'];
+    const fragments = ['[data-recipient-list]', '[data-recipient-counts]', '[data-career-options]', '[data-copy-unit-options]', '[data-copy-person-options]', '[data-recipient-send-summary]', '[data-recipient-send-controls]', '[data-recipient-authorization]'];
     const disabledBefore = new Map();
     const choices = () => [...form.querySelectorAll('[data-career-choice]')];
     const selectable = (choice) => ! (disabledBefore.get(choice) ?? choice.disabled);
@@ -20,7 +20,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const updateCount = () => {
         const selected = choices().filter((choice) => choice.checked && selectable(choice)).length;
-        count.textContent = `${selected} ${selected === 1 ? 'unidad seleccionada' : 'unidades seleccionadas'}.`;
+        const alreadyAdded = choices().filter((choice) => choice.checked && choice.disabled).length;
+        const total = selected + alreadyAdded;
+        count.textContent = `${total} ${total === 1 ? 'unidad seleccionada' : 'unidades seleccionadas'}${alreadyAdded > 0 ? ` (${alreadyAdded} ya agregada${alreadyAdded === 1 ? '' : 's'})` : ''}.`;
         submit.disabled = busy || blocked || selected === 0;
     };
     const filter = () => {
@@ -124,6 +126,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     search.addEventListener('input', filter);
     form.addEventListener('change', updateCount);
+    form.addEventListener('input', updateCount);
+    form.addEventListener('click', (event) => {
+        if (event.target.matches('[data-career-choice]') || event.target.closest('[data-career-option]')) {
+            setTimeout(updateCount, 0);
+        }
+    });
     // Delegation keeps Quitar/Actualizar working on rows returned by subsequent requests.
     document.addEventListener('submit', async (event) => {
         const target = event.target;
@@ -136,6 +144,7 @@ document.addEventListener('DOMContentLoaded', () => {
             .map((choice) => [choice.value, { id: choice.value, name: choice.dataset.careerName }])).values()];
         if (multiple && selected.length === 0) return;
         const data = new FormData(target);
+        if (multiple && typeof data.delete === 'function') data.delete('unit_ids[]');
         let completed = 0;
         let success = false;
         let message;

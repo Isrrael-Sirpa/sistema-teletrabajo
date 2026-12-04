@@ -8,9 +8,9 @@ use App\Enums\DocumentRecipientStatus;
 use App\Enums\DocumentStatus;
 use App\Enums\DocumentTransition;
 use App\Enums\OrganizationalUnitType;
+use App\Enums\OutgoingAuthorizationStatus;
 use App\Events\DocumentNotificationRequested;
 use App\Models\Document;
-use App\Models\DocumentCounter;
 use App\Models\DocumentRecipient;
 use App\Models\DocumentReviewTask;
 use App\Models\User;
@@ -65,8 +65,7 @@ class DocumentWorkflowService
             );
 
             $sentAt = now();
-            $number = $this->nextNumber($locked->origin_unit_id, $sentAt->year);
-            $code = $this->formatCode($locked, $sentAt->year, $number);
+            $code = $locked->documentType->uses_correlative ? $locked->code : null;
 
             DocumentRecipient::query()
                 ->whereKey($recipients->modelKeys())
@@ -115,6 +114,100 @@ class DocumentWorkflowService
                 DocumentEventType::DOCUMENT_SENT,
                 $recipients->modelKeys(),
                 occurredAt: $sentAt->toIso8601String(),
+            );
+
+            return $locked->refresh();
+        });
+    }
+
+    public function previewCode(Document $document): ?string
+    {
+        return $document->code;
+    }
+
+    public function requestAuthorization(User $actor, Document $document, int $expectedVersion): Document
+    {
+        Gate::forUser($actor)->authorize('requestAuthorization', $document);
+
+        return DB::transaction(function () use ($actor, $document, $expectedVersion): Document {
+            $locked = Document::query()->with(['documentType', 'originUnit'])->lockForUpdate()->findOrFail($document->getKey());
+            Gate::forUser($actor)->authorize('requestAuthorization', $locked);
+            $this->assertDocumentVersion($locked, $expectedVersion);
+            $this->validateForSending($locked);
+
+            if (! $locked->recipients()->exists()) {
+                throw ValidationException::withMessages(['recipients' => 'Agregue al menos un destinatario antes de solicitar autorización.']);
+            }
+
+            $now = now();
+            $locked->forceFill([
+                'authorization_status' => OutgoingAuthorizationStatus::PENDING,
+                'authorization_requested_by' => $actor->getKey(),
+                'authorization_requested_at' => $now,
+                'authorized_by' => null,
+                'authorized_at' => null,
+                'authorization_note' => null,
+                'lock_version' => $locked->lock_version + 1,
+            ])->save();
+
+            $this->events->record($locked, DocumentEventType::AUTHORIZATION_REQUESTED, $actor, occurredAt: $now);
+            $this->audit->record($actor, AuditAction::DOCUMENT_AUTHORIZATION_REQUESTED, $locked, newValues: [
+                'document_public_id' => $locked->public_id,
+                'origin_unit_id' => $locked->origin_unit_id,
+            ]);
+            DocumentNotificationRequested::dispatch(
+                $locked->getKey(),
+                $actor->getKey(),
+                DocumentEventType::AUTHORIZATION_REQUESTED,
+                occurredAt: $now->toIso8601String(),
+            );
+
+            return $locked->refresh();
+        });
+    }
+
+    public function decideAuthorization(
+        User $actor,
+        Document $document,
+        int $expectedVersion,
+        bool $approve,
+        ?string $note = null,
+    ): Document {
+        Gate::forUser($actor)->authorize('decideAuthorization', $document);
+
+        return DB::transaction(function () use ($actor, $document, $expectedVersion, $approve, $note): Document {
+            $locked = Document::query()->lockForUpdate()->findOrFail($document->getKey());
+            Gate::forUser($actor)->authorize('decideAuthorization', $locked);
+            $this->assertDocumentVersion($locked, $expectedVersion);
+            $cleanNote = filled($note) ? trim((string) $note) : null;
+
+            if (! $approve && $cleanNote === null) {
+                throw ValidationException::withMessages(['authorization_note' => 'Indique qué debe corregir la Secretaria.']);
+            }
+
+            $status = $approve ? OutgoingAuthorizationStatus::APPROVED : OutgoingAuthorizationStatus::RETURNED;
+            $event = $approve ? DocumentEventType::AUTHORIZATION_APPROVED : DocumentEventType::AUTHORIZATION_RETURNED;
+            $audit = $approve ? AuditAction::DOCUMENT_AUTHORIZATION_APPROVED : AuditAction::DOCUMENT_AUTHORIZATION_RETURNED;
+            $now = now();
+            $locked->forceFill([
+                'authorization_status' => $status,
+                'authorized_by' => $actor->getKey(),
+                'authorized_at' => $now,
+                'authorization_note' => $cleanNote,
+                'lock_version' => $locked->lock_version + 1,
+            ])->save();
+
+            $this->events->record($locked, $event, $actor, reason: $cleanNote, occurredAt: $now);
+            $this->audit->record($actor, $audit, $locked, newValues: [
+                'document_public_id' => $locked->public_id,
+                'authorization_status' => $status,
+            ]);
+            DocumentNotificationRequested::dispatch(
+                $locked->getKey(),
+                $actor->getKey(),
+                $event,
+                reason: $cleanNote,
+                occurredAt: $now->toIso8601String(),
             );
 
             return $locked->refresh();
@@ -420,11 +513,15 @@ class DocumentWorkflowService
 
     private function validateForSending(Document $document): void
     {
-        if ($document->general_status !== DocumentStatus::DRAFT
-            || $document->code !== null
-            || $document->sent_at !== null) {
+        if ($document->general_status !== DocumentStatus::DRAFT || $document->sent_at !== null) {
             throw ValidationException::withMessages([
                 'document' => 'El documento ya no es un borrador disponible para envío.',
+            ]);
+        }
+
+        if ($document->documentType->uses_correlative && ($document->code === null || $document->correlative_number === null)) {
+            throw ValidationException::withMessages([
+                'document' => 'Reserve el cite desde Control de correlativos antes de enviar este tipo documental.',
             ]);
         }
 
@@ -441,52 +538,33 @@ class DocumentWorkflowService
         }
     }
 
-    private function nextNumber(int $originUnitId, int $year): int
-    {
-        DocumentCounter::query()->insertOrIgnore([
-            'origin_unit_id' => $originUnitId,
-            'year' => $year,
-            'last_number' => 0,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        $counter = DocumentCounter::query()
-            ->where('origin_unit_id', $originUnitId)
-            ->where('year', $year)
-            ->lockForUpdate()
-            ->sole();
-
-        $counter->last_number++;
-        $counter->save();
-
-        return $counter->last_number;
-    }
-
-    private function formatCode(Document $document, int $year, int $number): string
+    private function formatCode(Document $document, int $year, ?int $number, bool $strict = true): ?string
     {
         $origin = $document->originUnit;
-        $faculty = $origin->type === OrganizationalUnitType::FACULTY
-            ? $origin
-            : $origin->parent;
+        $prefix = filled($origin->correlative_prefix)
+            ? trim($origin->correlative_prefix)
+            : ($origin->type === OrganizationalUnitType::CAREER ? 'FT C.'.Str::upper($origin->acronym).'.' : null);
+        $label = filled($document->documentType->correlative_label)
+            ? trim($document->documentType->correlative_label)
+            : Str::upper($document->documentType->code);
 
-        if (! $faculty || $faculty->type !== OrganizationalUnitType::FACULTY || ! $faculty->is_active) {
+        if ($prefix === null || $label === '') {
+            if (! $strict) {
+                return null;
+            }
+
             throw ValidationException::withMessages([
-                'origin_unit_id' => 'La unidad de origen no pertenece a una Facultad activa.',
+                'origin_unit_id' => 'La unidad de origen o el tipo documental no tiene configurada su serie institucional.',
             ]);
         }
 
-        $segments = [Str::upper($faculty->acronym)];
+        $digits = max(1, min(12, (int) config('documents.workflow.code_digits', 3)));
 
-        if ($origin->getKey() !== $faculty->getKey()) {
-            $segments[] = Str::upper($origin->acronym);
-        }
+        $sequence = $number === null
+            ? 'pendiente'
+            : str_pad((string) $number, $digits, '0', STR_PAD_LEFT);
 
-        $digits = max(1, min(12, (int) config('documents.workflow.code_digits', 6)));
-        $segments[] = (string) $year;
-        $segments[] = str_pad((string) $number, $digits, '0', STR_PAD_LEFT);
-
-        return implode('-', $segments);
+        return $prefix.' '.$label.' N° '.$sequence.'/'.$year;
     }
 
     private function assertDocumentVersion(Document $document, int $expectedVersion): void

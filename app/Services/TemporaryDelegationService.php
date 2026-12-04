@@ -3,13 +3,11 @@
 namespace App\Services;
 
 use App\Enums\AuditAction;
-use App\Enums\OrganizationalUnitType;
 use App\Enums\PermissionName;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\OrganizationalUnit;
 use App\Models\Permission;
-use App\Models\Role;
 use App\Models\TemporaryDelegation;
 use App\Models\User;
 use App\Support\CareerHeadDelegationCatalog;
@@ -27,16 +25,15 @@ class TemporaryDelegationService
     public function create(User $actor, array $data): TemporaryDelegation
     {
         return DB::transaction(function () use ($actor, $data): TemporaryDelegation {
-            // The career row is the common mutex and must be locked before overlap checks.
+            // The unit row is the common mutex and must be locked before overlap checks.
             $unit = OrganizationalUnit::query()
                 ->whereKey((int) $data['organizational_unit_id'])
-                ->where('type', OrganizationalUnitType::CAREER->value)
                 ->where('is_active', true)
                 ->lockForUpdate()
                 ->first();
 
             if (! $unit) {
-                throw ValidationException::withMessages(['organizational_unit_id' => 'Seleccione una carrera activa válida.']);
+                throw ValidationException::withMessages(['organizational_unit_id' => 'Seleccione una unidad activa válida.']);
             }
 
             $delegator = User::query()->with('roles')->find((int) $data['delegator_user_id']);
@@ -48,7 +45,7 @@ class TemporaryDelegationService
             $startsAt = CarbonImmutable::parse((string) $data['starts_at'], config('app.timezone'));
             $endsAt = CarbonImmutable::parse((string) $data['ends_at'], config('app.timezone'));
             $this->assertDates($startsAt, $endsAt);
-            $permissions = $this->validatedPermissions((array) $data['permissions']);
+            $permissions = $this->validatedPermissions((array) $data['permissions'], $delegator, $delegate);
 
             $overlaps = TemporaryDelegation::query()
                 ->where('organizational_unit_id', $unit->getKey())
@@ -59,7 +56,7 @@ class TemporaryDelegationService
 
             if ($overlaps) {
                 throw ValidationException::withMessages([
-                    'starts_at' => 'Ya existe una delegación de Jefatura que se superpone con el período solicitado.',
+                    'starts_at' => 'Ya existe una delegación de esta unidad que se superpone con el período solicitado.',
                 ]);
             }
 
@@ -131,21 +128,70 @@ class TemporaryDelegationService
         }, 3);
     }
 
-    /** @return array<int, string> */
-    private function validatedPermissions(array $requested): array
+    /** @param array<string, mixed> $data */
+    public function update(User $actor, TemporaryDelegation $delegation, array $data): TemporaryDelegation
     {
-        $permissions = array_values(array_unique(array_filter($requested, 'is_string')));
-        $allowed = CareerHeadDelegationCatalog::values();
+        return DB::transaction(function () use ($actor, $delegation, $data): TemporaryDelegation {
+            $locked = TemporaryDelegation::query()->lockForUpdate()->findOrFail($delegation->getKey());
+            if (! in_array($locked->state(), [\App\Enums\DelegationState::UPCOMING, \App\Enums\DelegationState::ACTIVE], true)) {
+                throw ValidationException::withMessages(['delegation' => 'Solo pueden editarse delegaciones vigentes o programadas.']);
+            }
+
+            $unit = OrganizationalUnit::query()->whereKey((int) $data['organizational_unit_id'])->where('is_active', true)->lockForUpdate()->first();
+            if (! $unit) {
+                throw ValidationException::withMessages(['organizational_unit_id' => 'Seleccione una unidad activa válida.']);
+            }
+
+            $delegator = User::query()->with('roles')->find((int) $data['delegator_user_id']);
+            $delegate = User::query()->with('roles')->find((int) $data['delegate_user_id']);
+            $this->assertDelegator($delegator, $unit);
+            $this->assertDelegate($delegate, $unit);
+            $this->authorizeCreation($actor, $delegator, $unit);
+
+            $startsAt = $locked->state() === \App\Enums\DelegationState::ACTIVE
+                ? $locked->starts_at
+                : CarbonImmutable::parse((string) $data['starts_at'], config('app.timezone'));
+            $endsAt = CarbonImmutable::parse((string) $data['ends_at'], config('app.timezone'));
+            if ($locked->state() === \App\Enums\DelegationState::ACTIVE) {
+                if (! $startsAt->lt($endsAt) || $endsAt->lte(now())) {
+                    throw ValidationException::withMessages(['ends_at' => 'La fecha final debe ser posterior al momento actual y al inicio.']);
+                }
+            } else {
+                $this->assertDates($startsAt, $endsAt);
+            }
+
+            $permissions = $this->validatedPermissions((array) $data['permissions'], $delegator, $delegate);
+            $overlaps = TemporaryDelegation::query()->where('organizational_unit_id', $unit->getKey())
+                ->whereKeyNot($locked->getKey())->whereNull('revoked_at')
+                ->where('starts_at', '<', $endsAt)->where('ends_at', '>', $startsAt)->exists();
+            if ($overlaps) {
+                throw ValidationException::withMessages(['starts_at' => 'Ya existe una delegación de esta unidad que se superpone con el período solicitado.']);
+            }
+
+            $oldValues = $locked->only(['delegate_user_id', 'starts_at', 'ends_at', 'reason']);
+            $locked->update([
+                'delegator_user_id' => $delegator->getKey(), 'delegate_user_id' => $delegate->getKey(),
+                'organizational_unit_id' => $unit->getKey(), 'starts_at' => $startsAt, 'ends_at' => $endsAt,
+                'reason' => trim((string) $data['reason']),
+            ]);
+            $permissionModels = Permission::query()->where('guard_name', 'web')->whereIn('name', $permissions)->get();
+            $locked->permissions()->sync($permissionModels->mapWithKeys(fn (Permission $permission): array => [$permission->getKey() => ['created_at' => now()]]));
+            $this->audit->record($actor, AuditAction::DELEGATION_UPDATED, $locked, $oldValues, ['permissions' => $permissions]);
+
+            return $locked->load(['delegator', 'delegate', 'organizationalUnit', 'authorizer', 'permissions']);
+        }, 3);
+    }
+
+    /** @return array<int, string> */
+    private function validatedPermissions(array $requested, User $delegator, User $delegate): array
+    {
+        $permissions = CareerHeadDelegationCatalog::expandDependencies(
+            array_values(array_unique(array_filter($requested, 'is_string'))),
+        );
+        $allowed = CareerHeadDelegationCatalog::valuesFor($delegator, $delegate);
 
         if ($permissions === [] || array_diff($permissions, $allowed) !== []) {
-            throw ValidationException::withMessages(['permissions' => 'Seleccione únicamente capacidades delegables de Jefatura.']);
-        }
-
-        $headRole = Role::query()->where('name', RoleName::CAREER_HEAD->value)->where('guard_name', 'web')->firstOrFail();
-        $headPermissions = $headRole->permissions()->pluck('name')->all();
-
-        if (array_diff($permissions, $headPermissions) !== []) {
-            throw ValidationException::withMessages(['permissions' => 'La delegación no puede superar las capacidades del Jefe titular.']);
+            throw ValidationException::withMessages(['permissions' => 'Seleccione únicamente funciones que la autoridad puede delegar a esta secretaria.']);
         }
 
         if (Permission::query()->where('guard_name', 'web')->whereIn('name', $permissions)->count() !== count($permissions)) {
@@ -160,8 +206,8 @@ class TemporaryDelegationService
         if (! $delegator
             || $delegator->status !== UserStatus::ACTIVE
             || $delegator->organizational_unit_id !== $unit->getKey()
-            || ! $delegator->hasRole(RoleName::CAREER_HEAD->value)) {
-            throw ValidationException::withMessages(['delegator_user_id' => 'Seleccione al Jefe titular activo de la carrera.']);
+            || ! $delegator->isResponsibleForUnit((int) $unit->getKey())) {
+            throw ValidationException::withMessages(['delegator_user_id' => 'Seleccione a la autoridad responsable activa de la unidad.']);
         }
     }
 
@@ -171,7 +217,7 @@ class TemporaryDelegationService
             || $delegate->status !== UserStatus::ACTIVE
             || $delegate->organizational_unit_id !== $unit->getKey()
             || ! $delegate->hasRole(RoleName::SECRETARY->value)) {
-            throw ValidationException::withMessages(['delegate_user_id' => 'El delegado debe ser una Secretaria activa de la misma carrera.']);
+            throw ValidationException::withMessages(['delegate_user_id' => 'El delegado debe ser una Secretaria activa de la misma unidad.']);
         }
     }
 
@@ -213,6 +259,10 @@ class TemporaryDelegationService
 
     private function assertDates(CarbonImmutable $startsAt, CarbonImmutable $endsAt): void
     {
+        if ($startsAt->lt(now()->startOfMinute())) {
+            throw ValidationException::withMessages(['starts_at' => 'La fecha y hora de inicio no puede estar en el pasado.']);
+        }
+
         if (! $startsAt->lt($endsAt)) {
             throw ValidationException::withMessages(['ends_at' => 'La fecha final debe ser posterior al inicio.']);
         }

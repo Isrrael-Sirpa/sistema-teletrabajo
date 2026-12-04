@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Document;
+use App\Models\SolicitudEstudiante;
 use App\Support\DocumentReportPresentation;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -32,7 +33,7 @@ class DocumentReportPdfExporter
      * @param  Collection<int, Document>  $documents
      * @param  array{generated_at: CarbonImmutable, generated_by: string, generated_role: ?string, filters: array<string, string>, total: int}  $metadata
      */
-    public function render(Collection $documents, array $metadata): string
+    public function render(Collection $documents, array $metadata, ?Collection $studentRequests = null): string
     {
         $options = new Options;
         $brandDirectory = realpath(public_path('images/brand'));
@@ -55,7 +56,7 @@ class DocumentReportPdfExporter
         $dompdf->setPaper('A4', 'landscape');
 
         try {
-            $rows = $this->rows($documents, $dompdf->getFontMetrics());
+            $rows = $this->rows($documents, $studentRequests ?? collect(), $dompdf->getFontMetrics());
             $logos = [
                 'umsa' => $this->localLogo($brandDirectory.DIRECTORY_SEPARATOR.'umsa-logo.png'),
                 'ft' => $this->localLogo($brandDirectory.DIRECTORY_SEPARATOR.'ft-logo.png'),
@@ -97,19 +98,20 @@ class DocumentReportPdfExporter
      * same document in subsequent rows rather than truncating lengthy values.
      *
      * @param  Collection<int, Document>  $documents
+     * @param  Collection<int, SolicitudEstudiante>  $studentRequests
      * @return list<array{cells: list<list<string>>, secondary: list<string>, continuation: bool}>
      */
-    private function rows(Collection $documents, FontMetrics $fontMetrics): array
+    private function rows(Collection $documents, Collection $studentRequests, FontMetrics $fontMetrics): array
     {
         $rows = [];
         $font = $fontMetrics->getFont('DejaVu Sans');
 
-        foreach ($documents as $document) {
+        foreach ($this->presentation->orderedValues($documents, $studentRequests) as $rawValues) {
             $values = array_map(
                 fn (mixed $value): string => $value instanceof CarbonInterface
                     ? $value->format('d/m/Y H:i')
                     : (string) $value,
-                $this->presentation->values($document),
+                $rawValues,
             );
             $columns = [
                 $values[0], $values[1], $values[2], $values[3], $values[5], $values[8],

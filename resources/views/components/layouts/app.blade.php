@@ -6,6 +6,10 @@
         <meta name="description" content="Sistema institucional de gestión documental de la Facultad de Tecnología.">
         <link rel="icon" type="image/x-icon" href="{{ asset('images/brand/umsa-favicon.ico') }}">
 
+        <script>
+            try { if (localStorage.getItem('ft-theme') === 'dark') document.documentElement.classList.add('dark'); } catch (_) {}
+        </script>
+
         <title>{{ $title ?? config('app.name') }}</title>
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])

@@ -3,14 +3,12 @@
         <div>
             <p class="ft-eyebrow">Administración institucional</p>
             <h1 class="ft-page-title">Carreras y unidades</h1>
-            <p class="ft-page-description">
-                La Facultad y Kardex son unidades protegidas. Las carreras pueden agregarse, actualizarse y desactivarse sin eliminar su historial.
-            </p>
+            
         </div>
 
         @can('create', App\Models\OrganizationalUnit::class)
             <a href="{{ route('units.create') }}" class="ft-button-primary shrink-0">
-                Agregar carrera
+                Agregar unidad
             </a>
         @endcan
     </div>
@@ -22,7 +20,9 @@
                 <select id="type" name="type" class="mt-2 block w-full bg-white px-3 py-2 text-sm">
                     <option value="">Todas las unidades</option>
                     @foreach (App\Enums\OrganizationalUnitType::cases() as $type)
-                        <option value="{{ $type->value }}" @selected(request('type') === $type->value)>{{ $type->label() }}</option>
+                        @if ($type !== App\Enums\OrganizationalUnitType::FACULTY)
+                            <option value="{{ $type->value }}" @selected(request('type') === $type->value)>{{ $type->label() }}</option>
+                        @endif
                     @endforeach
                 </select>
             </div>
@@ -43,7 +43,7 @@
 
     <section class="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-labelledby="units-list-title">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
-            <h2 id="units-list-title" class="font-bold text-slate-900">Listado de unidades organizacionales</h2>
+            <h2 id="units-list-title" class="font-bold text-slate-900">Listado de unidades</h2>
             <p class="text-sm text-slate-600">{{ $units->total() }} {{ $units->total() === 1 ? 'unidad encontrada' : 'unidades encontradas' }}</p>
         </div>
         <div class="ft-table-wrap">
@@ -90,7 +90,7 @@
                                         <form method="POST" action="{{ route('units.deactivate', $unit) }}" onsubmit="return confirm('¿Está seguro de desactivar esta carrera? Esta acción no elimina su historial.')">
                                             @csrf
                                             @method('PATCH')
-                                            <button type="submit" class="min-h-10 rounded-lg border border-amber-300 px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-50">Desactivar</button>
+                                            <button type="submit" class="ft-button-secondary">Desactivar</button>
                                         </form>
                                     @endcan
                                     @can('activate', $unit)

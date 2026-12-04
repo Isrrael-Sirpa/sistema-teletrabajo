@@ -2,12 +2,15 @@
 
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\CorrelativeControlController;
+use App\Http\Controllers\CorrespondenceBookController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DocumentAccessGrantController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\DocumentFileController;
 use App\Http\Controllers\DocumentRecipientController;
 use App\Http\Controllers\DocumentReportController;
+use App\Http\Controllers\DocumentTemplateController;
 use App\Http\Controllers\DocumentReviewController;
 use App\Http\Controllers\DocumentTypeController;
 use App\Http\Controllers\DocumentWorkflowController;
@@ -15,6 +18,9 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OrganizationalUnitController;
 use App\Http\Controllers\TemporaryDelegationController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WorkActivityController;
+use App\Http\Controllers\WorkActivityFileController;
+use App\Http\Controllers\SolicitudEstudianteController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function (): void {
@@ -22,13 +28,33 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/iniciar-sesion', [AuthenticatedSessionController::class, 'store'])->name('login.store');
 });
 
+Route::get('/solicitudes-estudiantes', [SolicitudEstudianteController::class, 'create'])->name('student-requests.create');
+Route::post('/solicitudes-estudiantes/codigo', [SolicitudEstudianteController::class, 'sendCode'])->middleware('student.requests.limit')->name('student-requests.code');
+Route::post('/solicitudes-estudiantes/codigo/confirmar', [SolicitudEstudianteController::class, 'verifyCode'])->middleware('student.requests.limit')->name('student-requests.verify-code');
+Route::post('/solicitudes-estudiantes', [SolicitudEstudianteController::class, 'store'])->middleware('student.requests.limit')->name('student-requests.store');
+
 Route::middleware(['auth', 'active.user'])->group(function (): void {
     Route::get('/panel', DashboardController::class)->name('dashboard');
+    Route::get('/solicitudes-estudiantes/bandeja', fn () => redirect()->route('documents.index'))->name('student-requests.index');
+    Route::get('/solicitudes-estudiantes/{solicitud}', [SolicitudEstudianteController::class, 'show'])->name('student-requests.show');
+    Route::get('/solicitudes-estudiantes/{solicitud}/archivo', [SolicitudEstudianteController::class, 'download'])->middleware('throttle:30,1')->name('student-requests.download');
     Route::post('/cerrar-sesion', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
     Route::get('/administracion/auditoria', [AuditLogController::class, 'index'])
         ->middleware('permission:audit.view')
         ->name('audit.index');
+
+    Route::get('/libro-correspondencia', [CorrespondenceBookController::class, 'index'])
+        ->middleware('permission:reports.view_global|reports.view_unit')
+        ->name('correspondence-book.index');
+    Route::get('/libro-correspondencia/pdf', [CorrespondenceBookController::class, 'pdf'])
+        ->middleware(['permission:reports.view_global|reports.view_unit', 'throttle:10,1'])
+        ->name('correspondence-book.pdf');
+
+    Route::get('/control-correlativos', [CorrelativeControlController::class, 'index'])
+        ->name('correlatives.index');
+    Route::post('/control-correlativos/reservar', [CorrelativeControlController::class, 'reserve'])
+        ->name('correlatives.reserve');
 
     Route::prefix('reportes')->name('reports.')->middleware('permission_or_delegation:reports.view_unit')->group(function (): void {
         Route::get('/documentos', [DocumentReportController::class, 'index'])->name('documents.index');
@@ -47,6 +73,8 @@ Route::middleware(['auth', 'active.user'])->group(function (): void {
         Route::get('/', [TemporaryDelegationController::class, 'index'])->name('index');
         Route::get('/crear', [TemporaryDelegationController::class, 'create'])->name('create');
         Route::post('/', [TemporaryDelegationController::class, 'store'])->name('store');
+        Route::get('/{temporaryDelegation}/editar', [TemporaryDelegationController::class, 'edit'])->name('edit');
+        Route::put('/{temporaryDelegation}', [TemporaryDelegationController::class, 'update'])->name('update');
         Route::delete('/{temporaryDelegation}', [TemporaryDelegationController::class, 'destroy'])->name('destroy');
     });
 
@@ -56,6 +84,21 @@ Route::middleware(['auth', 'active.user'])->group(function (): void {
         ->name('notifications.read-all');
     Route::patch('/notificaciones/{notification}/leer', [NotificationController::class, 'markAsRead'])
         ->name('notifications.read');
+
+    Route::prefix('actividades')->name('activities.')->group(function (): void {
+        Route::get('/', [WorkActivityController::class, 'index'])->name('index');
+        Route::get('/asignar', [WorkActivityController::class, 'create'])->name('create');
+        Route::post('/', [WorkActivityController::class, 'store'])->name('store');
+        Route::get('/{activity}', [WorkActivityController::class, 'show'])->name('show');
+        Route::post('/{activity}/avances', [WorkActivityController::class, 'progress'])->name('progress');
+        Route::post('/{activity}/presentar', [WorkActivityController::class, 'submit'])->name('submit');
+        Route::post('/{activity}/revisar', [WorkActivityController::class, 'review'])->name('review');
+        Route::post('/{activity}/cancelar', [WorkActivityController::class, 'cancel'])->name('cancel');
+        Route::post('/{activity}/archivos', [WorkActivityFileController::class, 'store'])->name('files.store');
+        Route::get('/{activity}/archivos/{activityFile}/ver', [WorkActivityFileController::class, 'preview'])->name('files.preview');
+        Route::get('/{activity}/archivos/{activityFile}/descargar', [WorkActivityFileController::class, 'download'])->name('files.download');
+        Route::delete('/{activity}/archivos/{activityFile}', [WorkActivityFileController::class, 'destroy'])->name('files.destroy');
+    });
 
     Route::get('/mis-tareas', [DocumentReviewController::class, 'index'])->name('reviews.mine');
     Route::get('/revisiones-de-mi-unidad', [DocumentReviewController::class, 'index'])->name('reviews.unit');
@@ -73,6 +116,9 @@ Route::middleware(['auth', 'active.user'])->group(function (): void {
         Route::get('/{document}', [DocumentController::class, 'show'])
             ->middleware('permission_or_delegation:documents.view')
             ->name('show');
+        Route::get('/{document}/plantilla', [DocumentTemplateController::class, 'download'])
+            ->middleware('permission_or_delegation:documents.view')
+            ->name('template.download');
         Route::get('/{document}/editar', [DocumentController::class, 'edit'])
             ->middleware('permission_or_delegation:documents.update_draft')
             ->name('edit');
@@ -115,6 +161,11 @@ Route::middleware(['auth', 'active.user'])->group(function (): void {
         Route::post('/{document}/enviar', [DocumentWorkflowController::class, 'send'])
             ->middleware('permission_or_delegation:documents.send')
             ->name('send');
+        Route::post('/{document}/autorizacion/solicitar', [DocumentWorkflowController::class, 'requestAuthorization'])
+            ->name('authorization.request');
+        Route::patch('/{document}/autorizacion/{decision}', [DocumentWorkflowController::class, 'decideAuthorization'])
+            ->whereIn('decision', ['approve', 'return'])
+            ->name('authorization.decide');
         Route::post('/{document}/correccion/enviar', [DocumentWorkflowController::class, 'sendCorrection'])
             ->middleware('permission_or_delegation:documents.send')
             ->name('correction.send');

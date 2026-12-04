@@ -99,7 +99,7 @@ class DashboardTest extends TestCase
 
         $response = $this->actingAs($secretary)->get(route('dashboard'));
 
-        $response->assertOk()->assertSee('Mis tareas')->assertDontSee($otherDraft->subject);
+        $response->assertOk()->assertSee('Revisiones asignadas')->assertDontSee($otherDraft->subject);
         $response->assertDontSee('Tareas del equipo');
         $this->assertSame(1, $this->cardCount($response->viewData('cards'), 'Mis borradores'));
         $this->assertNull(collect($response->viewData('cards'))->firstWhere('label', 'Requieren decisión'));
@@ -125,9 +125,9 @@ class DashboardTest extends TestCase
         $labels = collect($response->viewData('cards'))->pluck('label');
 
         $response->assertOk()->assertSee($document->subject)->assertDontSee('Puede aprobar, devolver o rechazar');
-        $this->assertTrue($labels->contains('Mis tareas'));
+        $this->assertTrue($labels->contains('Revisiones asignadas'));
         $this->assertFalse($labels->contains('Requieren decisión'));
-        $this->assertSame(1, $this->cardCount($response->viewData('cards'), 'Mis tareas'));
+        $this->assertSame(1, $this->cardCount($response->viewData('cards'), 'Revisiones asignadas'));
     }
 
     public function test_extra_sees_only_documents_with_an_effective_explicit_grant(): void
