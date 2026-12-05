@@ -29,15 +29,12 @@ Route::middleware('guest')->group(function (): void {
 });
 
 Route::get('/solicitudes-estudiantes', [SolicitudEstudianteController::class, 'create'])->name('student-requests.create');
-Route::post('/solicitudes-estudiantes/codigo', [SolicitudEstudianteController::class, 'sendCode'])->middleware('student.requests.limit')->name('student-requests.code');
-Route::post('/solicitudes-estudiantes/codigo/confirmar', [SolicitudEstudianteController::class, 'verifyCode'])->middleware('student.requests.limit')->name('student-requests.verify-code');
-Route::post('/solicitudes-estudiantes', [SolicitudEstudianteController::class, 'store'])->middleware('student.requests.limit')->name('student-requests.store');
+Route::post('/solicitudes-estudiantes/codigo', [SolicitudEstudianteController::class, 'sendCode'])->name('student-requests.code');
+Route::post('/solicitudes-estudiantes/codigo/confirmar', [SolicitudEstudianteController::class, 'verifyCode'])->name('student-requests.verify-code');
+Route::post('/solicitudes-estudiantes', [SolicitudEstudianteController::class, 'store'])->name('student-requests.store');
 
-Route::middleware(['auth', 'active.user'])->group(function (): void {
+Route::middleware(['auth', 'active.user', 'valid.role'])->group(function (): void {
     Route::get('/panel', DashboardController::class)->name('dashboard');
-    Route::get('/solicitudes-estudiantes/bandeja', fn () => redirect()->route('documents.index'))->name('student-requests.index');
-    Route::get('/solicitudes-estudiantes/{solicitud}', [SolicitudEstudianteController::class, 'show'])->name('student-requests.show');
-    Route::get('/solicitudes-estudiantes/{solicitud}/archivo', [SolicitudEstudianteController::class, 'download'])->middleware('throttle:30,1')->name('student-requests.download');
     Route::post('/cerrar-sesion', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
     Route::get('/administracion/auditoria', [AuditLogController::class, 'index'])

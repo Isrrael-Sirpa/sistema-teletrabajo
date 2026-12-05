@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['nombre_completo', 'carrera', 'ci_numero', 'ci_complemento', 'ru', 'celular', 'correo_institucional', 'unidad_destino', 'asunto', 'archivo_path', 'estado', 'ip_origen', 'received_at'])]
 class SolicitudEstudiante extends Model
@@ -31,5 +32,10 @@ class SolicitudEstudiante extends Model
     public function destinationUnit(): BelongsTo
     {
         return $this->belongsTo(OrganizationalUnit::class, 'unidad_destino');
+    }
+
+    public function document(): HasOne
+    {
+        return $this->hasOne(Document::class, 'solicitud_estudiante_id');
     }
 }

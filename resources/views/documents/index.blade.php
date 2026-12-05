@@ -145,7 +145,7 @@
                         @foreach ($entries as $entry)
                         <tr role="row">
                             <td role="cell" data-label="Documento" class="px-5 py-4">
-                                <p class="ft-document-code text-xs font-bold text-[var(--ft-secondary)]">{{ $entry['kind'] === 'student_request' ? '' : ($entry['code'] ?? 'Borrador sin código') }}</p>
+                                <p class="ft-document-code text-xs font-bold text-[var(--ft-secondary)]">{{ $entry['code'] ?? ($entry['is_external'] ? 'Sin CITE externo' : ($entry['status_value'] === 'draft' ? 'Borrador sin código' : 'Sin correlativo')) }}</p>
                                 <a href="{{ $entry['url'] }}" class="mt-1 block max-w-sm break-words font-bold text-slate-900 underline-offset-4 hover:underline">{{ $entry['subject'] }}</a>
                                 <p class="mt-1 text-xs text-slate-500">{{ $entry['subtitle'] }}</p>
                             </td>
@@ -172,7 +172,20 @@
                                     <span class="mt-2 inline-flex rounded-full border border-red-300 bg-red-50 px-2.5 py-1 font-bold text-red-900">VENCIDO</span>
                                 @endif
                             </td>
-                            <td role="cell" data-label="Acciones" class="px-5 py-4 text-right"><a href="{{ $entry['url'] }}" class="ft-button-secondary" aria-label="Ver documento: {{ $entry['subject'] }}">Ver documento</a></td>
+                            <td role="cell" data-label="Acciones" class="px-5 py-4 text-right">
+                                <div class="flex flex-wrap justify-end gap-2">
+                                    @if ($entry['receive_recipient'])
+                                        <form method="POST" action="{{ route('documents.recipients.transition', [$entry['document'], $entry['receive_recipient'], 'receive']) }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            <input type="hidden" name="document_lock_version" value="{{ $entry['document']->lock_version }}">
+                                            <input type="hidden" name="recipient_lock_version" value="{{ $entry['receive_recipient']->lock_version }}">
+                                            <button type="submit" class="ft-button-primary" aria-label="Marcar como leído: {{ $entry['subject'] }}">Marcar como leído</button>
+                                        </form>
+                                    @endif
+                                    <a href="{{ $entry['url'] }}" class="ft-button-secondary" aria-label="Ver documento: {{ $entry['subject'] }}">Ver documento</a>
+                                </div>
+                            </td>
                         </tr>
                         @endforeach
                     @else

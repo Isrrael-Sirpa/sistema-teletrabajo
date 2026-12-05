@@ -40,10 +40,12 @@ class DocumentAnnulledNotification extends Notification
             );
         }
 
+        $identifier = $this->document->code ?? ($this->document->solicitud_estudiante_id ? 'Sin CITE externo' : $this->document->subject);
+
         return $this->documentData(
             $this->document,
             'Documento anulado',
-            "El documento {$this->document->code} fue anulado.",
+            "El documento {$identifier} fue anulado.",
             DocumentEventType::DOCUMENT_ANNULLED->value,
             $this->occurredAt,
         );

@@ -100,7 +100,7 @@ class DocumentReportService
         return $this->clean($query)
             ->select([
                 "{$docTable}.id", "{$docTable}.code", "{$docTable}.document_type_id",
-                "{$docTable}.origin_unit_id", "{$docTable}.sender_user_id", "{$docTable}.subject",
+                "{$docTable}.origin_unit_id", "{$docTable}.sender_user_id", "{$docTable}.solicitud_estudiante_id", "{$docTable}.subject",
                 "{$docTable}.general_status", "{$docTable}.priority", "{$docTable}.confidentiality",
                 "{$docTable}.sent_at", "{$docTable}.due_at", "{$docTable}.created_at",
             ])
@@ -118,13 +118,13 @@ class DocumentReportService
     }
 
     /** @param Collection<int, Document> $documents */
-    public function csvDocuments(Collection $documents, ?Collection $studentRequests = null): string
+    public function csvDocuments(Collection $documents): string
     {
         $stream = fopen('php://temp', 'w+b');
         fwrite($stream, "\xEF\xBB\xBF");
         fputcsv($stream, $this->presentation->headers(), ';', '"', '', "\r\n");
 
-        foreach ($this->presentation->orderedValues($documents, $studentRequests ?? collect()) as $values) {
+        foreach ($this->presentation->orderedValues($documents) as $values) {
             fputcsv($stream, array_map(
                 fn (mixed $value): string => $this->safeCsvCell(
                     $value instanceof CarbonInterface ? $value->format('d/m/Y H:i') : $value,

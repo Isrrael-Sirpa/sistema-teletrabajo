@@ -29,6 +29,34 @@ class DocumentPolicy
 
     public function view(User $user, Document $document): bool
     {
+        if ($user->hasInstitutionalGlobalScope()) {
+            return true;
+        }
+
+        $hasExplicitGrant = $document->accessGrants()->effective()
+            ->where('user_id', $user->getKey())->whereIn('permission', ['view', 'download'])->exists();
+        $isExternalDestination = $document->solicitud_estudiante_id !== null
+            && $document->recipients()->where('unit_id', $user->organizational_unit_id)
+                ->where('status', '!=', DocumentRecipientStatus::PREPARED->value)->exists()
+            && $user->isResponsibleForUnit((int) $user->organizational_unit_id)
+            && $user->can(PermissionName::DOCUMENTS_VIEW->value);
+        $hasAssignedReviewTask = DocumentReviewTask::canBeAssignedTo($user)
+            && $document->recipients()->whereHas('reviewTasks', fn ($tasks) => $tasks->assignedTo($user))->exists();
+        $hasActiveActivity = $user->can(PermissionName::ACTIVITIES_VIEW->value)
+            && $document->workActivities()
+                ->whereNotIn('status', [ActivityStatus::COMPLETED->value, ActivityStatus::CANCELLED->value])
+                ->whereHas('assignees', fn ($assignees) => $assignees->whereKey($user->getKey()))
+                ->exists();
+
+        if (($hasExplicitGrant || $hasAssignedReviewTask || $hasActiveActivity)
+            && $user->can(PermissionName::DOCUMENTS_VIEW->value)) {
+            return true;
+        }
+
+        if ($document->solicitud_estudiante_id !== null && ! $isExternalDestination) {
+            return false;
+        }
+
         if (! $this->hasCapability($user, PermissionName::DOCUMENTS_VIEW, $document->origin_unit_id)
             && ! $document->recipients()->whereIn(
                 'unit_id',
@@ -95,7 +123,10 @@ class DocumentPolicy
 
     public function downloadFile(User $user, Document $document, ?DocumentFile $file = null): bool
     {
-        if (! $this->hasCapability($user, PermissionName::DOCUMENTS_DOWNLOAD, $document->origin_unit_id)
+        $hasDownloadGrant = $document->accessGrants()->effective()
+            ->where('user_id', $user->getKey())->where('permission', 'download')->exists();
+
+        if ((! $hasDownloadGrant && ! $this->hasCapability($user, PermissionName::DOCUMENTS_DOWNLOAD, $document->origin_unit_id))
             || ! $this->view($user, $document)) {
             return false;
         }
@@ -192,7 +223,9 @@ class DocumentPolicy
             ])
             && $document->general_status !== DocumentStatus::DRAFT
             && $document->general_status !== DocumentStatus::ANNULLED
-            && $document->code !== null
+            && ($document->solicitud_estudiante_id !== null
+                ? $document->code === null
+                : $document->code !== null)
             && $document->sent_at !== null
             && $document->deleted_at === null;
     }

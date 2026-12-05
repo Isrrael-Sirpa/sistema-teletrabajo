@@ -81,6 +81,16 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+
+        if (! Auth::guard('web')->user()?->roleName()) {
+            Auth::guard('web')->logout();
+            $this->session()->invalidate();
+            $this->session()->regenerateToken();
+
+            throw ValidationException::withMessages([
+                'email' => 'Tu cuenta no tiene un rol asignado. Contacta al administrador.',
+            ]);
+        }
     }
 
     /**

@@ -3,21 +3,32 @@
 namespace App\Http\Controllers;
 
 use App\Enums\OrganizationalUnitType;
+use App\Enums\DocumentConfidentiality;
+use App\Enums\DocumentEventType;
+use App\Enums\DocumentPriority;
+use App\Enums\DocumentRecipientStatus;
+use App\Enums\DocumentStatus;
 use App\Enums\RoleName;
 use App\Enums\UserStatus;
 use App\Models\OrganizationalUnit;
+use App\Models\Document;
+use App\Models\DocumentFile;
+use App\Models\DocumentRecipient;
+use App\Models\DocumentType;
+use App\Models\DocumentVersion;
 use App\Models\SolicitudEstudiante;
 use App\Models\User;
 use App\Http\Requests\StoreSolicitudEstudianteRequest;
 use App\Notifications\StudentRequestReceived;
-use App\Services\SolicitudEstudianteAccessService;
+use App\Services\DocumentEventService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class SolicitudEstudianteController extends Controller
@@ -38,13 +49,17 @@ class SolicitudEstudianteController extends Controller
         ]);
     }
 
-    public function sendCode(Request $request): RedirectResponse
+    public function sendCode(Request $request): RedirectResponse|JsonResponse
     {
+        if ($request->filled('website')) abort(422);
+
+        $request->validate(StoreSolicitudEstudianteRequest::prerequisiteRules(
+            (string) $request->input('carrera', ''),
+        ), StoreSolicitudEstudianteRequest::prerequisiteMessages());
+
         $validated = $request->validate([
             'correo_institucional' => ['required', 'email:rfc', 'max:190', 'regex:/^[A-Z0-9._%+-]+@umsa\.bo$/i'],
-            'website' => ['nullable', 'size:0'],
         ], self::EMAIL_VALIDATION_MESSAGES);
-        if ($request->filled('website')) abort(422);
         $request->session()->forget(['student_request_verified_email', 'student_request_verified_expires']);
         $code = (string) random_int(100000, 999999);
         $email = strtolower($validated['correo_institucional']);
@@ -56,7 +71,11 @@ class SolicitudEstudianteController extends Controller
 
         if (in_array(config('mail.default'), ['log', 'array'], true)) {
             $request->session()->forget('student_request_otp');
-            return back()->withInput()->withErrors(['correo_institucional' => 'No se pudo enviar el código en este momento. Intente más tarde o comuníquese con soporte.']);
+            $message = 'No se pudo enviar el código en este momento. Intente nuevamente o comuníquese con soporte.';
+
+            return $request->expectsJson()
+                ? response()->json(['errors' => ['correo_institucional' => [$message]]], 422)
+                : back()->withInput()->withErrors(['correo_institucional' => $message]);
         }
 
         try {
@@ -66,15 +85,23 @@ class SolicitudEstudianteController extends Controller
         } catch (Throwable $exception) {
             $request->session()->forget('student_request_otp');
             Log::error('No se pudo enviar el código OTP al correo institucional.', ['correo' => $email, 'exception' => $exception::class]);
-            return back()->withInput()->withErrors(['correo_institucional' => 'No se pudo enviar el código en este momento. Verifique su correo o intente más tarde.']);
+            $message = 'No se pudo enviar el código en este momento. Verifique su correo o intente nuevamente.';
+
+            return $request->expectsJson()
+                ? response()->json(['errors' => ['correo_institucional' => [$message]]], 422)
+                : back()->withInput()->withErrors(['correo_institucional' => $message]);
         }
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Enviamos un código de 6 dígitos a su correo institucional.']);
+        }
+
         return back()->withInput()->with('status', 'Enviamos un código de 6 dígitos a su correo institucional.');
     }
 
-    public function verifyCode(Request $request): RedirectResponse
+    public function verifyCode(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
-            'correo_institucional' => ['required', 'email:rfc', 'max:190', 'regex:/^[A-Z0-9._%+-]+@umsa\\.bo$/i'],
+            'correo_institucional' => ['required', 'email:rfc', 'max:190', 'regex:/^[A-Z0-9._%+-]+@umsa\.bo$/i'],
             'codigo_otp' => ['required', 'digits:6'],
             'website' => ['nullable', 'size:0'],
         ], self::EMAIL_VALIDATION_MESSAGES + [
@@ -90,13 +117,24 @@ class SolicitudEstudianteController extends Controller
             || (int) ($otp['expires'] ?? 0) < now()->timestamp
             || ! hash_equals((string) ($otp['hash'] ?? ''), hash('sha256', $validated['codigo_otp']))) {
             $request->session()->forget(['student_request_otp', 'student_request_verified_email', 'student_request_verified_expires']);
-            return back()->withInput()->withErrors(['codigo_otp' => 'El código es incorrecto o venció. Solicite uno nuevo.']);
+            $message = 'El código es incorrecto o venció. Solicite uno nuevo.';
+
+            return $request->expectsJson()
+                ? response()->json(['errors' => ['codigo_otp' => [$message]]], 422)
+                : back()->withInput()->withErrors(['codigo_otp' => $message]);
         }
 
+        $verifiedUntil = max((int) $otp['expires'], now()->addMinutes(15)->timestamp);
+        $otp['expires'] = $verifiedUntil;
         $request->session()->put([
+            'student_request_otp' => $otp,
             'student_request_verified_email' => $email,
-            'student_request_verified_expires' => (int) $otp['expires'],
+            'student_request_verified_expires' => $verifiedUntil,
         ]);
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Correo institucional confirmado. Ya puede registrar la solicitud.']);
+        }
 
         return back()->withInput()->with('status', 'Correo institucional confirmado. Ya puede completar el detalle de la solicitud.');
     }
@@ -106,11 +144,15 @@ class SolicitudEstudianteController extends Controller
         if ($request->filled('website')) abort(422);
         $otp = $request->session()->get('student_request_otp');
         $email = strtolower($request->string('correo_institucional')->toString());
-        abort_unless(is_array($otp)
-            && hash_equals((string) ($otp['email'] ?? ''), $email)
-            && (int) ($otp['expires'] ?? 0) >= now()->timestamp
-            && hash_equals((string) session('student_request_verified_email', ''), $email)
-            && (int) session('student_request_verified_expires', 0) >= now()->timestamp, 422, 'Confirme el código de su correo institucional antes de registrar la solicitud.');
+        if (! is_array($otp)
+            || ! hash_equals((string) ($otp['email'] ?? ''), $email)
+            || (int) ($otp['expires'] ?? 0) < now()->timestamp
+            || ! hash_equals((string) session('student_request_verified_email', ''), $email)
+            || (int) session('student_request_verified_expires', 0) < now()->timestamp) {
+            return back()->withInput()->withErrors([
+                'codigo_otp' => 'Confirme el código de su correo institucional antes de registrar la solicitud.',
+            ]);
+        }
 
         $unit = $this->destinationUnit($request->string('unidad_destino')->toString(), $request->string('carrera')->toString());
         if (! $unit) {
@@ -120,9 +162,12 @@ class SolicitudEstudianteController extends Controller
         }
 
         $file = $request->file('archivo');
-        $filename = (string) Str::uuid().'.pdf';
-        $path = $file->storeAs('solicitudes', $filename, 'local');
         $name = trim(preg_replace('/\s+/u', ' ', strip_tags($request->string('nombre_completo')->toString())) ?? '');
+        $disk = (string) config('documents.disk');
+        $storedName = Str::uuid().'.'.$file->getClientOriginalExtension();
+        $path = null;
+        try {
+        [$solicitud, $document] = DB::transaction(function () use ($request, $unit, $file, $disk, $storedName, $name, &$path): array {
         $solicitud = SolicitudEstudiante::create([
             'nombre_completo' => $name,
             'carrera' => $request->string('carrera')->toString(),
@@ -133,26 +178,75 @@ class SolicitudEstudianteController extends Controller
             'correo_institucional' => strtolower($request->string('correo_institucional')->toString()),
             'unidad_destino' => $unit->getKey(),
             'asunto' => trim(strip_tags($request->string('asunto')->toString())),
-            'archivo_path' => $path,
+            'archivo_path' => 'pending',
             'ip_origen' => $request->ip() ?? '0.0.0.0',
         ]);
+        $type = DocumentType::query()->where('code', 'solicitud_estudiantil_externa')->where('uses_correlative', false)->firstOrFail();
+        $document = Document::query()->forceCreate([
+            'document_type_id' => $type->getKey(), 'origin_unit_id' => $unit->getKey(),
+            'created_by' => null, 'sender_user_id' => null, 'solicitud_estudiante_id' => $solicitud->getKey(),
+            'subject' => $solicitud->asunto, 'description' => 'Solicitud ingresada mediante el formulario público.',
+            'general_status' => DocumentStatus::SENT, 'priority' => DocumentPriority::NORMAL,
+            'confidentiality' => DocumentConfidentiality::RESTRICTED, 'sent_at' => now(),
+            'code' => null, 'correlative_number' => null, 'correlative_year' => null,
+            'correlative_reserved_by' => null, 'correlative_reserved_at' => null,
+        ]);
+        $recipient = DocumentRecipient::query()->create([
+            'document_id' => $document->getKey(), 'unit_id' => $unit->getKey(), 'user_id' => null,
+            'requires_response' => true, 'status' => DocumentRecipientStatus::SENT,
+        ]);
+        $version = DocumentVersion::query()->create([
+            'document_id' => $document->getKey(), 'version_number' => 1, 'uploaded_by' => null,
+        ]);
+        $directory = $document->public_id.'/version-1';
+        $storedPath = Storage::disk($disk)->putFileAs($directory, $file, $storedName);
+        if (! is_string($storedPath) || $storedPath === '') {
+            throw new \RuntimeException('No fue posible almacenar el adjunto privado.');
+        }
+        $path = $storedPath;
+        $size = Storage::disk($disk)->size($storedPath);
+        DocumentFile::query()->create([
+            'document_version_id' => $version->getKey(), 'disk' => $disk, 'path' => $storedPath,
+            'original_name' => mb_substr($file->getClientOriginalName(), 0, 255), 'stored_name' => $storedName,
+            'extension' => strtolower($file->getClientOriginalExtension()), 'detected_mime_type' => $file->getMimeType() ?: 'application/pdf',
+            'size_bytes' => $size, 'sha256' => hash_file('sha256', $file->getRealPath()), 'uploaded_by' => null,
+        ]);
+        $solicitud->forceFill(['archivo_path' => $storedPath])->save();
+        app(DocumentEventService::class)->record($document, DocumentEventType::EXTERNAL_REQUEST_RECEIVED,
+            recipient: $recipient, toStatus: DocumentStatus::SENT->value,
+            metadata: ['source' => 'public_student_request', 'request_public_id' => $solicitud->public_id]);
+        return [$solicitud, $document];
+        });
+        } catch (Throwable $exception) {
+            if (is_string($path)) Storage::disk($disk)->delete($path);
+            throw $exception;
+        }
         $recipientRole = match (true) {
             $unit->acronym === 'DCOMP' => RoleName::ADMINISTRATOR,
             $unit->type === OrganizationalUnitType::VICE_DEAN_OFFICE => RoleName::CO_ADMINISTRATOR,
             $unit->type === OrganizationalUnitType::CAREER => RoleName::CAREER_HEAD,
             default => null,
         };
+                $targetUnitIds = OrganizationalUnit::query()
+            ->where('id', $unit->getKey())
+            ->orWhere('parent_id', $unit->getKey())
+            ->pluck('id');
+
         $recipients = $recipientRole
             ? User::query()
+                ->with(['organizationalUnit', 'roles'])
                 ->where('status', UserStatus::ACTIVE->value)
-                ->where('organizational_unit_id', $unit->getKey())
+                ->whereIn('organizational_unit_id', $targetUnitIds)
                 ->whereHas('roles', fn ($roles) => $roles->where('name', $recipientRole->value))
                 ->get()
+                ->filter(fn (User $candidate): bool => (bool) $candidate->organizationalUnit?->is_active)
+                ->values()
             : collect();
+
         $notificationFailed = false;
         foreach ($recipients as $recipient) {
             try {
-                $recipient->notify(new StudentRequestReceived($solicitud));
+                $recipient->notify(new StudentRequestReceived($solicitud, $document));
             } catch (Throwable $exception) {
                 $notificationFailed = true;
                 Log::error('No se pudo notificar una solicitud estudiantil a un usuario de la unidad.', [
@@ -165,46 +259,42 @@ class SolicitudEstudianteController extends Controller
         $request->session()->forget('student_request_otp');
         $request->session()->forget(['student_request_verified_email', 'student_request_verified_expires']);
         $status = $recipients->isEmpty()
-            ? 'Su solicitud fue registrada, pero la unidad todavía no tiene cuentas activas para recibir el aviso.'
+            ? 'Su solicitud fue registrada'
             : ($notificationFailed
-                ? 'Su solicitud fue registrada. El aviso no pudo llegar a todas las cuentas de la unidad; el personal puede revisar la bandeja interna.'
-                : 'Su solicitud fue registrada y se notificó dentro del sistema a las cuentas responsables de la unidad.');
+                ? 'Su solicitud fue registrada. El aviso no pudo llegar.'
+                : 'Su solicitud fue registrada y se notificó.');
 
         return redirect()->route('student-requests.create')->with('status', $status);
     }
 
-    public function index(Request $request, SolicitudEstudianteAccessService $access)
-    {
-        $unit = $request->user()->organizationalUnit;
-        if (! $unit && $request->user()->roleName()?->value === 'administrator') {
-            $unit = OrganizationalUnit::query()->where('acronym', 'DCOMP')->first();
-        }
-        abort_if($access->unitIdsFor($request->user()) === [], 403);
-        $requests = $access->query($request->user())->paginate(20);
-        return view('student-requests.index', compact('requests', 'unit'));
+   private function destinationUnit(string $destination, string $career): ?OrganizationalUnit
+   {
+    $destination = trim($destination);
+
+    if ($destination === 'DCOMP') {
+        return OrganizationalUnit::query()
+            ->active()
+            ->where('acronym', 'DCOMP')
+            ->first();
     }
 
-    public function show(Request $request, SolicitudEstudiante $solicitud, SolicitudEstudianteAccessService $access)
-    {
-        abort_unless($access->query($request->user())->whereKey($solicitud->getKey())->exists(), 404);
-        $solicitud->load(['careerUnit', 'destinationUnit']);
-        return view('student-requests.show', compact('solicitud'));
+    if ($destination === 'VICEDEC') {
+        return OrganizationalUnit::query()
+            ->active()
+            ->where('acronym', 'VICEDEC')
+            ->first();
     }
 
-    public function download(Request $request, SolicitudEstudiante $solicitud, SolicitudEstudianteAccessService $access): StreamedResponse
-    {
-        abort_unless($access->query($request->user())->whereKey($solicitud->getKey())->exists(), 404);
-        abort_unless(Storage::disk('local')->exists($solicitud->archivo_path), 404);
-        return Storage::disk('local')->download($solicitud->archivo_path, 'solicitud-'.$solicitud->public_id.'.pdf', [
-            'Content-Type' => 'application/pdf', 'Cache-Control' => 'private, no-store, max-age=0', 'X-Content-Type-Options' => 'nosniff',
-        ]);
+    if (str_starts_with($destination, 'career:')) {
+        $careerAcronym = trim(substr($destination, 7));
+
+        return OrganizationalUnit::query()
+            ->active()
+            ->careers()
+            ->where('acronym', $careerAcronym)
+            ->first();
     }
 
-    private function destinationUnit(string $destination, string $career): ?OrganizationalUnit
-    {
-        if ($destination === 'DCOMP') return OrganizationalUnit::query()->active()->where('type', OrganizationalUnitType::DEPARTMENT)->where('acronym', 'DCOMP')->first();
-        if ($destination === 'VICEDEC') return OrganizationalUnit::query()->active()->where('type', OrganizationalUnitType::VICE_DEAN_OFFICE)->where('acronym', 'VICEDEC')->first();
-        if ($destination === 'career:'.$career) return OrganizationalUnit::query()->active()->careers()->where('acronym', $career)->first();
-        return null;
-    }
+    return null;
+}
 }

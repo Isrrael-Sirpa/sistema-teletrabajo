@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable([
-    'document_type_id', 'origin_unit_id', 'created_by', 'sender_user_id',
+    'document_type_id', 'origin_unit_id', 'created_by', 'sender_user_id', 'solicitud_estudiante_id',
     'subject', 'description', 'general_status', 'priority', 'confidentiality',
     'due_at', 'code', 'correlative_number', 'correlative_year', 'correlative_reserved_by', 'correlative_reserved_at', 'lock_version',
     'authorization_status', 'authorization_requested_by', 'authorization_requested_at',
@@ -47,6 +47,11 @@ class Document extends Model
     public function documentType(): BelongsTo
     {
         return $this->belongsTo(DocumentType::class);
+    }
+
+    public function solicitudEstudiante(): BelongsTo
+    {
+        return $this->belongsTo(SolicitudEstudiante::class, 'solicitud_estudiante_id');
     }
 
     public function originUnit(): BelongsTo
@@ -140,10 +145,15 @@ class Document extends Model
             }
 
             if ($delegatedUnits->isNotEmpty()) {
-                $visibility->orWhereIn('origin_unit_id', $delegatedUnits)
-                    ->orWhereHas('recipients', fn (Builder $recipients) => $recipients
-                        ->whereIn('unit_id', $delegatedUnits)
-                        ->where('status', '!=', DocumentRecipientStatus::PREPARED->value));
+                $visibility->orWhere(function (Builder $delegated) use ($delegatedUnits): void {
+                    $delegated->whereNull('solicitud_estudiante_id')
+                        ->where(function (Builder $scope) use ($delegatedUnits): void {
+                            $scope->whereIn('origin_unit_id', $delegatedUnits)
+                                ->orWhereHas('recipients', fn (Builder $recipients) => $recipients
+                                    ->whereIn('unit_id', $delegatedUnits)
+                                    ->where('status', '!=', DocumentRecipientStatus::PREPARED->value));
+                        });
+                });
             }
 
             if (! $user->hasRole(RoleName::EXTRA->value)) {

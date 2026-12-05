@@ -17,6 +17,7 @@ enum DocumentEventType: string
     case AUTHORIZATION_APPROVED = 'authorization_approved';
     case AUTHORIZATION_RETURNED = 'authorization_returned';
     case DOCUMENT_SENT = 'document_sent';
+    case EXTERNAL_REQUEST_RECEIVED = 'external_request_received';
     case DOCUMENT_RECEIVED = 'document_received';
     case REVIEW_STARTED = 'review_started';
     case DOCUMENT_APPROVED = 'document_approved';
@@ -42,6 +43,7 @@ enum DocumentEventType: string
             self::AUTHORIZATION_APPROVED => 'Salida autorizada',
             self::AUTHORIZATION_RETURNED => 'Autorización devuelta',
             self::DOCUMENT_SENT => 'Documento enviado',
+            self::EXTERNAL_REQUEST_RECEIVED => 'Solicitud externa ingresada',
             self::DOCUMENT_RECEIVED => 'Documento recibido',
             self::REVIEW_STARTED => 'Revisión iniciada',
             self::DOCUMENT_APPROVED => 'Documento aprobado',
@@ -57,6 +59,7 @@ enum DocumentEventType: string
     {
         return in_array($this, [
             self::DOCUMENT_SENT,
+            self::EXTERNAL_REQUEST_RECEIVED,
             self::DOCUMENT_RECEIVED,
             self::REVIEW_STARTED,
             self::DOCUMENT_APPROVED,

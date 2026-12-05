@@ -64,7 +64,7 @@
                                     @if ($item['correctionPrepared'])<span class="ft-badge bg-emerald-50 text-emerald-900">CORRECCIÓN PREPARADA · FALTA ENVIAR</span>@endif
                                 </div>
                                 <a href="{{ route('documents.show', $document) }}" class="mt-2 block break-words font-bold text-[var(--ft-primary)] underline-offset-4 hover:underline">{{ $item['subject'] }}</a>
-                                <p class="mt-1 break-words text-sm text-slate-600">{{ $document->code ?? 'Borrador sin código' }} · {{ $document->documentType->name }} · {{ $document->originUnit->name }}</p>
+                                <p class="mt-1 break-words text-sm text-slate-600">{{ $document->code ?? ($document->solicitud_estudiante_id ? 'Sin CITE externo' : 'Borrador sin código') }} · {{ $document->documentType->name }} · {{ $document->originUnit->name }}</p>
                                 <p class="mt-1 text-xs text-slate-500">Fecha límite: {{ $document->due_at?->timezone(config('app.timezone'))->format('d/m/Y') ?? 'Sin fecha' }}</p>
                             </div>
                             <a href="{{ route('documents.show', $document) }}" class="ft-button-secondary shrink-0 self-start sm:self-auto" aria-label="Ver documento: {{ $item['subject'] }}">Ver documento <x-ui.icon name="arrow" class="h-4 w-4" /></a>

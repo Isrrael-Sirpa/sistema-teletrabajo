@@ -160,7 +160,7 @@
                     <tbody role="rowgroup" class="divide-y divide-slate-100">
                         @forelse ($reportEntries as $entry)
                             <tr role="row">
-                                <td role="cell" data-label="Código" class="px-4 py-3 font-mono text-xs text-slate-700">{{ $entry['code'] ?? '—' }}</td>
+                                <td role="cell" data-label="Código" class="px-4 py-3 font-mono text-xs text-slate-700">{{ $entry['code'] ?? (($entry['is_external'] ?? false) ? 'Sin CITE externo' : '—') }}</td>
                                 <td role="cell" data-label="Asunto" class="px-4 py-3"><a href="{{ $entry['url'] }}" class="font-semibold text-institutional-700 hover:underline">{{ $entry['subject'] }}</a><p class="mt-1 text-xs text-slate-500">{{ $entry['subtitle'] }}</p></td>
                                 <td role="cell" data-label="Unidad de origen" class="px-4 py-3 text-slate-700"><strong>{{ $entry['origin_primary'] }}</strong><p class="mt-1 text-xs text-slate-500">{{ $entry['origin_secondary'] }}</p></td>
                                 <td role="cell" data-label="Estado" class="px-4 py-3"><span class="ft-badge" data-status="{{ $entry['status_value'] }}">{{ $entry['status'] }}</span><p class="mt-2 text-xs text-slate-500">{{ $entry['status_secondary'] }}</p></td>
