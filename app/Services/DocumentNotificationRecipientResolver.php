@@ -35,6 +35,7 @@ class DocumentNotificationRecipientResolver
         $unitUsers = $unitIds->isEmpty()
             ? collect()
             : User::query()
+                ->with(['organizationalUnit', 'roles'])
                 ->where('status', UserStatus::ACTIVE->value)
                 ->whereIn('organizational_unit_id', $unitIds)
                 ->whereHas('roles', fn ($roles) => $roles->whereIn('name', [
@@ -44,7 +45,13 @@ class DocumentNotificationRecipientResolver
                     RoleName::KARDEX_HEAD->value,
                     RoleName::SECRETARY->value,
                 ]))
-                ->get();
+                ->get()
+                ->when(
+                    $document->solicitud_estudiante_id !== null,
+                    fn (Collection $users): Collection => $users->filter(
+                        fn (User $user): bool => $user->isResponsibleForUnit((int) $user->organizational_unit_id),
+                    ),
+                );
 
         return $personalUsers
             ->merge($unitUsers)
@@ -56,6 +63,9 @@ class DocumentNotificationRecipientResolver
     /** @return Collection<int, User> */
     public function forOrigin(Document $document, int $actorId, bool $includeOriginLeaders): Collection
     {
+        if ($document->solicitud_estudiante_id !== null) {
+            return collect();
+        }
         $directIds = collect([$document->created_by, $document->sender_user_id])
             ->filter()
             ->unique()

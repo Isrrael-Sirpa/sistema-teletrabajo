@@ -286,6 +286,8 @@ html.dark [class~='text-institutional-700'] { color: #fda4af !important; }
 html.dark [class*='border-institutional-'] { border-color: #30395f !important; }
 html.dark [class~='text-blue-700'], html.dark [class~='text-blue-800'], html.dark [class~='text-blue-900'] { color: #bfdbfe !important; }
 html.dark [class~='text-red-600'], html.dark [class~='text-red-700'], html.dark [class~='text-red-800'] { color: #fda4af !important; }
+html.dark [class~='text-red-900'], html.dark [class~='text-red-950'] { color: #ffe4e6 !important; }
+
 html.dark [class~='text-amber-800'], html.dark [class~='text-amber-900'], html.dark [class~='text-amber-950'] { color: #fde68a !important; }
 html.dark [class~='text-emerald-800'], html.dark [class~='text-emerald-900'], html.dark [class~='text-emerald-950'] { color: #bbf7d0 !important; }
 body { background-color: var(--ft-background); color: var(--ft-text); }
@@ -319,3 +321,7 @@ html.dark .ft-workspace .ft-topbar-hover:focus-visible,
 html.dark .ft-workspace [data-profile-menu][open] > .ft-topbar-hover { background-color: #db700b !important; color: #fff !important; }
 html.dark .ft-workspace [data-profile-menu] > .ft-topbar-hover:is(:hover, :focus-visible) > span:not(.ft-profile-avatar),
 html.dark .ft-workspace [data-profile-menu][open] > .ft-topbar-hover > span:not(.ft-profile-avatar) { color: #fff !important; }
+html.dark [class~='text-[var(--ft-secondary)]'] {
+    color: #d4af37 !important; /* O usa #cbd5e1 si lo prefieres gris claro */
+}
+

@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Models\Document;
-use App\Models\SolicitudEstudiante;
 use App\Support\DocumentReportPresentation;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -42,7 +41,7 @@ class DocumentReportXlsxExporter
      * @param  Collection<int, Document>  $documents
      * @param  array{generated_at: CarbonImmutable, generated_by: string, generated_role: ?string, filters: array<string, string>, total: int}  $metadata
      */
-    public function render(Collection $documents, array $metadata, ?Collection $studentRequests = null): string
+    public function render(Collection $documents, array $metadata): string
     {
         $spreadsheet = new Spreadsheet;
         $stream = null;
@@ -65,7 +64,7 @@ class DocumentReportXlsxExporter
 
             $this->brandHeader($sheet);
             $headerRow = $this->metadata($sheet, $metadata);
-            $this->table($sheet, $documents, $headerRow, $studentRequests ?? collect());
+            $this->table($sheet, $documents, $headerRow);
 
             // This resource is request-local; it is closed even if writing fails.
             $stream = fopen('php://temp/maxmemory:16777216', 'w+b');
@@ -207,8 +206,8 @@ class DocumentReportXlsxExporter
         return $row + 1;
     }
 
-    /** @param Collection<int, Document> $documents @param Collection<int, SolicitudEstudiante> $studentRequests */
-    private function table(Worksheet $sheet, Collection $documents, int $headerRow, Collection $studentRequests): void
+    /** @param Collection<int, Document> $documents */
+    private function table(Worksheet $sheet, Collection $documents, int $headerRow): void
     {
         foreach ($this->presentation->headers() as $index => $header) {
             $column = Coordinate::stringFromColumnIndex($index + 1);
@@ -228,7 +227,7 @@ class DocumentReportXlsxExporter
         $sheet->getRowDimension($headerRow)->setRowHeight(34);
 
         $row = $headerRow + 1;
-        foreach ($this->presentation->orderedValues($documents, $studentRequests) as $values) {
+        foreach ($this->presentation->orderedValues($documents) as $values) {
             $height = 30.0;
             foreach ($values as $index => $value) {
                 $column = Coordinate::stringFromColumnIndex($index + 1);

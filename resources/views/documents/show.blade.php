@@ -41,7 +41,7 @@
 <x-layouts.authenticated :title="$document->subject" :career-unit="$document->originUnit->type === App\Enums\OrganizationalUnitType::CAREER ? $document->originUnit : null">
     <div class="ft-page-header">
         <div>
-            <p class="ft-section-heading ft-document-code">{{ $document->code ?? 'Documento sin correlativo' }}</p>
+            <p class="ft-section-heading ft-document-code">{{ $document->code ?? ($document->solicitud_estudiante_id ? 'Sin CITE externo' : 'Documento sin correlativo') }}</p>
             <h1 class="ft-page-title max-w-4xl">{{ $document->subject }}</h1>
             <div class="mt-3 flex flex-wrap gap-2">
                 <x-ui.status-badge :status="$document->general_status" />
@@ -87,7 +87,7 @@
     @else
         <section class="ft-card ft-card-accent mt-6 p-5 sm:p-7" aria-labelledby="tracking-summary-title">
             <p class="ft-section-heading">{{ $isSenderContext ? 'SEGUIMIENTO DEL DOCUMENTO' : ($ownRecipient ? ($ownRecipient->requires_response ? 'DOCUMENTO PARA SU ATENCIÓN' : 'COPIA INFORMATIVA') : 'ESTADO DEL DOCUMENTO') }}</p>
-            <h2 id="tracking-summary-title" class="mt-2 text-xl font-bold text-slate-950 sm:text-2xl">
+            <h2 id="tracking-summary-title" class="mt-2 text-xl font-bold text-slate-950 dark:text-slate-100 sm:text-2xl">
                 @if ($isSenderContext && $document->general_status === App\Enums\DocumentStatus::RETURNED)
                     Este documento requiere su atención.
                 @elseif ($isSenderContext && $document->general_status === App\Enums\DocumentStatus::APPROVED)
@@ -224,7 +224,7 @@
             <h2 id="annulled-title" class="mt-2 text-2xl font-black text-red-950">DOCUMENTO ANULADO</h2>
             <p class="mt-2 text-sm leading-6 text-red-900">Este documento quedó sin efecto institucional. El código, archivos, versiones, destinatarios, decisiones e historial permanecen conservados.</p>
             <dl class="mt-4 grid gap-4 sm:grid-cols-3">
-                <div><dt class="text-xs font-bold uppercase tracking-wide text-red-800">Código</dt><dd class="mt-1 text-sm font-semibold text-red-950">{{ $document->code }}</dd></div>
+                <div><dt class="text-xs font-bold uppercase tracking-wide text-red-800">Código</dt><dd class="mt-1 text-sm font-semibold text-red-950">{{ $document->code ?? ($document->solicitud_estudiante_id ? 'Sin CITE externo' : 'Sin código') }}</dd></div>
                 <div><dt class="text-xs font-bold uppercase tracking-wide text-red-800">Anulado por</dt><dd class="mt-1 text-sm font-semibold text-red-950">{{ $document->annuller?->name ?? 'Usuario institucional' }}</dd></div>
                 <div><dt class="text-xs font-bold uppercase tracking-wide text-red-800">Fecha de anulación</dt><dd class="mt-1 text-sm font-semibold text-red-950">{{ $document->annulled_at?->timezone(config('app.timezone'))->format('d/m/Y H:i:s') }}</dd></div>
             </dl>
@@ -243,10 +243,10 @@
             <h2 id="document-data-title" class="text-lg font-bold text-slate-950">Datos del documento</h2>
     @endunless
         <dl class="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Cite</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $document->code ?? 'Sin correlativo' }}</dd>@if ($isDraft && $document->code)<p class="mt-1 text-xs text-slate-500">Reservado el {{ $document->correlative_reserved_at?->format('d/m/Y H:i') }}. El número no cambiará.</p>@elseif($isDraft && $document->documentType->uses_correlative)<p class="mt-1 text-xs text-slate-500">Debe reservar el cite desde Control de correlativos antes de enviar.</p>@endif</div>
+            <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Cite</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $document->code ?? ($document->solicitud_estudiante_id ? 'Sin CITE externo' : 'Sin correlativo') }}</dd>@if ($isDraft && $document->code)<p class="mt-1 text-xs text-slate-500">Reservado el {{ $document->correlative_reserved_at?->format('d/m/Y H:i') }}. El número no cambiará.</p>@elseif($isDraft && $document->documentType->uses_correlative)<p class="mt-1 text-xs text-slate-500">Debe reservar el cite desde Control de correlativos antes de enviar.</p>@endif</div>
             <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Tipo documental</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->documentType->name }}</dd></div>
             <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Unidad de origen</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->originUnit->name }}</dd></div>
-            <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Creado por</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->creator->name }}</dd></div>
+            <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Remitente</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->creator?->name ?? ($document->solicitud_estudiante_id ? 'Remitente externo' : 'No registrado') }}</dd></div>
             <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Prioridad</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->priority->label() }}</dd></div>
             <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Confidencialidad</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->confidentiality->label() }}</dd></div>
             <div>
@@ -262,6 +262,29 @@
             <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Envío oficial</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->sent_at?->format('d/m/Y H:i') ?? 'Todavía no enviado' }}</dd></div>
             <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Versión actual</dt><dd class="mt-1 text-sm font-semibold text-slate-900">{{ $currentVersionNumber > 0 ? 'Versión '.$currentVersionNumber : 'Sin archivos adjuntos' }}</dd></div>
         </dl>
+        @php
+            $canViewExternalStudentData = $document->solicitudEstudiante !== null && (
+                $viewer->hasInstitutionalGlobalScope()
+                || $viewer->isResponsibleForUnit((int) $document->origin_unit_id)
+                || $document->recipients->contains(
+                    fn ($recipient): bool => $recipient->unit_id === $viewer->organizational_unit_id
+                        && $viewer->isResponsibleForUnit((int) $recipient->unit_id),
+                )
+            );
+        @endphp
+        @if ($canViewExternalStudentData)
+            <div class="mt-6 border-t border-slate-200 pt-5">
+                <h3 class="text-sm font-bold text-slate-800">Datos del solicitante externo</h3>
+                <dl class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Nombre completo</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->solicitudEstudiante->nombre_completo }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Carrera</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->solicitudEstudiante->careerUnit?->name ?? $document->solicitudEstudiante->carrera }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">CI</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->solicitudEstudiante->ci_numero }}{{ $document->solicitudEstudiante->ci_complemento ? ' '.$document->solicitudEstudiante->ci_complemento : '' }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Registro Universitario (RU)</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->solicitudEstudiante->ru }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Celular</dt><dd class="mt-1 text-sm text-slate-900">{{ $document->solicitudEstudiante->celular }}</dd></div>
+                    <div><dt class="text-xs font-bold uppercase tracking-wide text-slate-500">Correo institucional</dt><dd class="mt-1 break-all text-sm text-slate-900">{{ $document->solicitudEstudiante->correo_institucional }}</dd></div>
+                </dl>
+            </div>
+        @endif
 
         <div class="mt-6 border-t border-slate-200 pt-5">
             <h3 class="text-sm font-bold text-slate-800">Descripción</h3>
@@ -621,7 +644,7 @@
                             <span class="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-blue-800">Versión actual</span>
                         @endif
                     </div>
-                    <p class="text-xs text-slate-600">Adjuntada por {{ $version->uploader->name }} · {{ $version->created_at->format('d/m/Y H:i') }}</p>
+                    <p class="text-xs text-slate-600">Adjuntada por {{ $version->uploader?->name ?? 'Remitente externo' }} · {{ $version->created_at->format('d/m/Y H:i') }}</p>
                 </div>
                 <ul class="divide-y divide-slate-200">
                     @foreach ($version->files as $file)
@@ -633,7 +656,7 @@
                         <li class="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
                             <div class="min-w-0">
                                 <p class="break-all text-sm font-semibold text-slate-900">{{ $file->original_name }}</p>
-                                <p class="mt-1 text-xs text-slate-500">{{ strtoupper($file->extension) }} · {{ $displaySize }} · {{ $file->created_at->format('d/m/Y H:i') }} · {{ $file->uploader->name }}</p>
+                                <p class="mt-1 text-xs text-slate-500">{{ strtoupper($file->extension) }} · {{ $displaySize }} · {{ $file->created_at->format('d/m/Y H:i') }} · {{ $file->uploader?->name ?? 'Remitente externo' }}</p>
                             </div>
                             <div class="flex flex-wrap gap-2">
                                 @include('documents.partials.file-actions', ['file' => $file])
@@ -879,23 +902,50 @@
     @endcan
 
     @can('annul', $document)
-        <section class="mt-6 rounded-2xl border-2 border-red-300 bg-red-50 p-5 shadow-sm sm:p-7" aria-labelledby="annul-title">
-            <p class="text-xs font-black uppercase tracking-[0.18em] text-red-800">Acción administrativa superior</p>
-            <h2 id="annul-title" class="mt-2 text-xl font-black text-red-950">Anular documento</h2>
-            <p class="mt-2 text-sm leading-6 text-red-900">Esta acción dejará el documento sin efecto institucional. El expediente y su historial permanecerán conservados. No equivale a borrar, rechazar ni devolver y no podrá deshacerse.</p>
-            <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                <div><dt class="font-bold text-red-950">Código oficial</dt><dd class="text-red-900">{{ $document->code }}</dd></div>
-                <div><dt class="font-bold text-red-950">Estado actual</dt><dd class="text-red-900">{{ $document->general_status->label() }}</dd></div>
-            </dl>
-            <form method="POST" action="{{ route('documents.annul', $document) }}" class="mt-5" data-confirm-title="Anular documento" data-confirm-message="Quedará sin efecto institucional. El expediente y su historial se conservarán.">
-                @csrf
-                <input type="hidden" name="document_lock_version" value="{{ $document->lock_version }}">
-                <label for="annulment_reason" class="block text-sm font-bold text-red-950">Motivo obligatorio</label>
-                <textarea id="annulment_reason" name="reason" rows="4" required maxlength="{{ max(1, min(10000, (int) config('documents.workflow.annulment_reason_max_length', 2000))) }}" class="mt-2 block w-full rounded-lg border-red-300 bg-white text-sm focus:border-red-700 focus:ring-red-700" aria-describedby="annulment-help">{{ old('reason') }}</textarea>
-                <p id="annulment-help" class="mt-2 text-xs leading-5 text-red-800">Explique la causa administrativa. El motivo quedará registrado de forma inmutable en el historial y la auditoría.</p>
-                <button type="submit" class="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-red-800 px-5 py-2.5 text-sm font-black text-white hover:bg-red-950">Anular documento</button>
-            </form>
-        </section>
+        <section class="mt-6 rounded-2xl border-2 border-red-300 bg-red-50 p-5 shadow-sm sm:p-7 dark:border-red-800/70 dark:bg-red-950/35" aria-labelledby="annul-title">
+    <p class="text-xs font-black uppercase tracking-[0.18em] text-red-800 dark:text-red-400">
+        Acción administrativa superior
+    </p>
+    
+    <h2 id="annul-title" class="mt-2 text-xl font-black text-red-950 dark:text-red-100">
+        Anular documento
+    </h2>
+    
+    <p class="mt-2 text-sm leading-6 text-red-900 dark:text-red-200/90">
+        Esta acción dejará el documento sin efecto institucional. El expediente y su historial permanecerán conservados. No equivale a borrar, rechazar ni devolver y no podrá deshacerse.
+    </p>
+    
+    <dl class="mt-4 grid gap-3 rounded-xl border border-red-200/70 bg-white/60 p-3.5 text-sm sm:grid-cols-2 dark:border-red-800/50 dark:bg-red-950/60">
+        <div>
+            <dt class="font-bold text-red-950 dark:text-red-300">Código oficial</dt>
+            <dd class="font-medium text-red-900 dark:text-red-100">{{ $document->code ?? ($document->solicitud_estudiante_id ? 'Sin CITE externo' : 'Sin código') }}</dd>
+        </div>
+        <div>
+            <dt class="font-bold text-red-950 dark:text-red-300">Estado actual</dt>
+            <dd class="font-medium text-red-900 dark:text-red-100">{{ $document->general_status->label() }}</dd>
+        </div>
+    </dl>
+    
+    <form method="POST" action="{{ route('documents.annul', $document) }}" class="mt-5" data-confirm-title="Anular documento" data-confirm-message="Quedará sin efecto institucional. El expediente y su historial se conservarán.">
+        @csrf
+        <input type="hidden" name="document_lock_version" value="{{ $document->lock_version }}">
+        
+        <label for="annulment_reason" class="block text-sm font-bold text-red-950 dark:text-red-200">
+            Motivo obligatorio
+        </label>
+        
+        <textarea id="annulment_reason" name="reason" rows="4" required maxlength="{{ max(1, min(10000, (int) config('documents.workflow.annulment_reason_max_length', 2000))) }}" class="mt-2 block w-full rounded-lg border-red-300 bg-white text-sm text-gray-900 focus:border-red-700 focus:ring-red-700 dark:border-red-800/80 dark:bg-slate-900/90 dark:text-red-50 dark:placeholder-red-300/40 dark:focus:border-red-500 dark:focus:ring-red-500" aria-describedby="annulment-help">{{ old('reason') }}</textarea>
+        
+        <p id="annulment-help" class="mt-2 text-xs leading-5 text-red-800 dark:text-red-300/80">
+            Explique la causa administrativa. El motivo quedará registrado de forma inmutable en el historial y la auditoría.
+        </p>
+        
+        <button type="submit" class="mt-4 inline-flex min-h-11 items-center justify-center rounded-lg bg-red-800 px-5 py-2.5 text-sm font-black text-white transition hover:bg-red-950 dark:bg-red-600 dark:hover:bg-red-500">
+            Anular documento
+        </button>
+    </form>
+</section>
+
     @endcan
 
     @can('discardDraft', $document)

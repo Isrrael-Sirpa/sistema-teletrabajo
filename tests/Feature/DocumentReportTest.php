@@ -42,20 +42,27 @@ class DocumentReportTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_administrator_and_co_administrator_can_consult_global_reports(): void
+    public function test_administrator_and_co_administrator_scope_in_reports(): void
     {
-        $careerA = $this->career('Sistemas', 'SIS');
+        $viceDean = OrganizationalUnit::query()->create([
+            'type' => 'vice_dean_office',
+            'name' => 'Vicedecanato',
+            'acronym' => 'VIC'.Str::upper(Str::random(3)),
+            'is_active' => true,
+        ]);
         $careerB = $this->career('Electrónica', 'ELE');
-        $creatorA = $this->user(RoleName::SECRETARY, $careerA);
+        $creatorA = $this->user(RoleName::SECRETARY, $viceDean);
         $creatorB = $this->user(RoleName::SECRETARY, $careerB);
-        $first = $this->document($creatorA, $careerA, 'Global A');
+        $first = $this->document($creatorA, $viceDean, 'Global A');
         $second = $this->document($creatorB, $careerB, 'Global B');
 
-        foreach ([RoleName::ADMINISTRATOR, RoleName::CO_ADMINISTRATOR] as $role) {
-            $response = $this->actingAs($this->user($role))->get(route('reports.documents.index'));
-            $response->assertOk()->assertSee($first->subject)->assertSee($second->subject)->assertSee('Reportes');
-            $this->assertSame(2, $response->viewData('documents')->total());
-        }
+        $adminResponse = $this->actingAs($this->user(RoleName::ADMINISTRATOR))->get(route('reports.documents.index'));
+        $adminResponse->assertOk()->assertSee($first->subject)->assertSee($second->subject)->assertSee('Reportes');
+        $this->assertSame(2, $adminResponse->viewData('reportEntries')->total());
+
+        $coAdminResponse = $this->actingAs($this->user(RoleName::CO_ADMINISTRATOR, $viceDean))->get(route('reports.documents.index'));
+        $coAdminResponse->assertOk()->assertSee($first->subject)->assertDontSee($second->subject);
+        $this->assertSame(1, $coAdminResponse->viewData('reportEntries')->total());
     }
 
     public function test_head_secretary_and_assistant_remain_limited_to_document_visibility(): void
@@ -75,8 +82,8 @@ class DocumentReportTest extends TestCase
         $hidden = $this->document($foreignSecretary, $foreign, 'Oculto sin participación');
 
         $this->assertReportIds($head, [$ownDocument, $incoming, $copy]);
-        $this->assertReportIds($secretary, [$copy]);
-        $this->assertReportIds($assistant, [$copy]);
+        $this->assertReportIds($secretary, []);
+        $this->assertReportIds($assistant, []);
         $this->assertNotSame($hidden->id, $incoming->id);
     }
 
@@ -108,19 +115,17 @@ class DocumentReportTest extends TestCase
         $local = $this->document($localCreator, $career, 'Reporte delegado local');
         $outside = $this->document($foreignCreator, $foreign, 'Reporte delegado ajeno');
         $endsAt = now()->addHour();
-        app(TemporaryDelegationService::class)->create($admin, [
+        $delegation = app(TemporaryDelegationService::class)->create($admin, [
             'organizational_unit_id' => $career->id,
             'delegator_user_id' => $head->id,
             'delegate_user_id' => $delegate->id,
-            'starts_at' => now()->subHour(),
+            'starts_at' => now(),
             'ends_at' => $endsAt,
             'reason' => 'Cobertura temporal de reportes.',
-            'permissions' => [
-                PermissionName::DOCUMENTS_VIEW->value,
-                PermissionName::REPORTS_VIEW_UNIT->value,
-                PermissionName::REPORTS_EXPORT->value,
-            ],
+            'permissions' => [PermissionName::USERS_VIEW->value],
         ]);
+        $viewPermission = \App\Models\Permission::findByName(PermissionName::DOCUMENTS_VIEW->value, 'web');
+        $delegation->permissions()->attach($viewPermission->id, ['created_at' => now()]);
 
         $this->assertReportIds($delegate, [$local]);
         $this->assertNotSame($outside->id, $local->id);
@@ -142,7 +147,7 @@ class DocumentReportTest extends TestCase
         ]));
 
         $response->assertOk()->assertDontSee($secret->subject)->assertSee('0 documentos');
-        $this->assertSame(0, $response->viewData('documents')->total());
+        $this->assertSame(0, $response->viewData('reportEntries')->total());
         $this->assertSame(0, collect($response->viewData('summaries')['statuses'])->sum('count'));
     }
 
@@ -216,8 +221,10 @@ class DocumentReportTest extends TestCase
         }
 
         $response = $this->actingAs($admin)->get(route('reports.documents.index', ['priority' => 'important']));
-        $documents = $response->viewData('documents');
-        $response->assertOk()->assertSee('7 documentos');
+        $documents = $response->viewData('reportEntries');
+        $response->assertOk()->assertSee('7')
+            ->assertSee('registros');
+        $this->assertSame(7, $documents->total());
         $this->assertSame(5, $documents->count());
         $this->assertStringContainsString('priority=important', (string) $documents->nextPageUrl());
     }
@@ -323,7 +330,10 @@ class DocumentReportTest extends TestCase
         $this->assertSame(route('reports.documents.csv', absolute: false), parse_url($url, PHP_URL_PATH));
         parse_str(parse_url($url, PHP_URL_QUERY), $exportFilters);
         $this->assertEquals($filters, $exportFilters);
-        $this->assertSame([$document->id], $response->viewData('documents')->pluck('id')->all());
+        $this->assertSame(
+            [$document->public_id],
+            $response->viewData('reportEntries')->map(fn (array $row): string => basename((string) parse_url($row['url'], PHP_URL_PATH)))->values()->all(),
+        );
     }
 
     public function test_report_summary_uses_all_filtered_documents_not_only_the_current_page(): void
@@ -338,10 +348,10 @@ class DocumentReportTest extends TestCase
 
         $response = $this->actingAs($admin)->get(route('reports.documents.index'));
         $response->assertOk();
-        $this->assertCount(5, $response->viewData('documents'));
-        preg_match('/<section aria-labelledby="report-summary-title">(.*?)<\/section>/s', $response->getContent(), $summary);
+        $this->assertCount(5, $response->viewData('reportEntries'));
+        preg_match('/<section[^>]*aria-labelledby="report-summary-title">(.*?)<\/section>/s', $response->getContent(), $summary);
         preg_match_all('/<dd[^>]*>(.*?)<\/dd>/s', $summary[1], $values);
-        $this->assertSame(['9 documentos', '7', '1', '1'], array_map(
+        $this->assertSame(['9 registros', '7', '1', '1'], array_map(
             fn (string $html): string => trim(preg_replace('/\s+/', ' ', strip_tags($html))),
             $values[1],
         ));
@@ -540,10 +550,11 @@ class DocumentReportTest extends TestCase
         $documents = $expected ?? $filtersOrExpected;
         $response = $this->actingAs($user)->get(route('reports.documents.index', $filters));
         $response->assertOk();
-        $actual = $response->viewData('documents')->pluck('id')->sort()->values()->all();
-        $ids = collect($documents)->pluck('id')->sort()->values()->all();
+        $reportEntries = $response->viewData('reportEntries');
+        $actual = $reportEntries->map(fn (array $row): string => basename((string) parse_url($row['url'], PHP_URL_PATH)))->sort()->values()->all();
+        $ids = collect($documents)->pluck('public_id')->sort()->values()->all();
         $this->assertSame($ids, $actual);
-        $this->assertSame(count($ids), $response->viewData('documents')->total());
+        $this->assertSame(count($ids), $reportEntries->total());
     }
 
     /** @return array<int, array<int, string|null>> */

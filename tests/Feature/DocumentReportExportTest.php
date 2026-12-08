@@ -183,8 +183,8 @@ class DocumentReportExportTest extends TestCase
     {
         $career = $this->career('Aeronáutica', 'AERO');
         $extra = $this->user(RoleName::EXTRA, $career);
-        $readOnly = User::factory()->create();
-        $readOnly->givePermissionTo(PermissionName::REPORTS_VIEW_GLOBAL->value);
+        $readOnly = $this->user(RoleName::EXTRA, $career);
+        $readOnly->givePermissionTo(PermissionName::REPORTS_VIEW_UNIT->value);
 
         foreach ([$extra, $readOnly] as $user) {
             foreach (['csv', 'xlsx'] as $format) {
@@ -363,8 +363,8 @@ class DocumentReportExportTest extends TestCase
         $this->get(route('reports.documents.pdf'))->assertRedirect(route('login'));
         $career = $this->career('Geodesia, Topografía y Geomática', 'GTG');
         $extra = $this->user(RoleName::EXTRA, $career);
-        $readOnly = User::factory()->create();
-        $readOnly->givePermissionTo(PermissionName::REPORTS_VIEW_GLOBAL->value);
+        $readOnly = $this->user(RoleName::EXTRA, $career);
+        $readOnly->givePermissionTo(PermissionName::REPORTS_VIEW_UNIT->value);
 
         foreach ([$extra, $readOnly] as $user) {
             $this->actingAs($user)->get(route('reports.documents.pdf'))->assertForbidden();

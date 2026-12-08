@@ -42,9 +42,17 @@ class DocumentAccessGrantTest extends TestCase
         $document = $this->document($creator, $career);
         $viewExtra = $this->user(RoleName::EXTRA, $career);
         $downloadExtra = $this->user(RoleName::EXTRA, $career);
-        $coExtra = $this->user(RoleName::EXTRA, $career);
+        $viceDean = OrganizationalUnit::query()->create([
+            'type' => 'vice_dean_office',
+            'name' => 'Vicedecanato de Prueba',
+            'acronym' => 'VIC'.Str::upper(Str::random(3)),
+            'is_active' => true,
+        ]);
+        $viceCreator = $this->user(RoleName::SECRETARY, $viceDean);
+        $viceDocument = $this->document($viceCreator, $viceDean);
+        $coExtra = $this->user(RoleName::EXTRA, $viceDean);
         $admin = $this->user(RoleName::ADMINISTRATOR);
-        $coAdmin = $this->user(RoleName::CO_ADMINISTRATOR);
+        $coAdmin = $this->user(RoleName::CO_ADMINISTRATOR, $viceDean);
 
         $this->actingAs($admin)->post(route('documents.access-grants.store', $document), [
             'user_id' => $viewExtra->id,
@@ -54,7 +62,7 @@ class DocumentAccessGrantTest extends TestCase
             'user_id' => $downloadExtra->id,
             'permission' => 'download',
         ])->assertRedirect();
-        $this->actingAs($coAdmin)->post(route('documents.access-grants.store', $document), [
+        $this->actingAs($coAdmin)->post(route('documents.access-grants.store', $viceDocument), [
             'user_id' => $coExtra->id,
             'permission' => 'view',
         ])->assertRedirect();

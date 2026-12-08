@@ -12,7 +12,6 @@ use App\Services\DelegatedAuthorizationService;
 use App\Services\DocumentDeadlineService;
 use App\Services\DocumentReportPdfExporter;
 use App\Services\DocumentReportService;
-use App\Services\SolicitudEstudianteAccessService;
 use App\Services\DocumentReportXlsxExporter;
 use App\Support\DocumentReportPresentation;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,7 +27,6 @@ class DocumentReportController extends Controller
 {
     public function __construct(
         private readonly DocumentReportService $reports,
-        private readonly SolicitudEstudianteAccessService $studentRequestAccess,
         private readonly DocumentDeadlineService $deadlines,
         private readonly DelegatedAuthorizationService $delegations,
         private readonly AuditLogService $audit,
@@ -44,36 +42,22 @@ class DocumentReportController extends Controller
         $query = $this->reports->query($request->user(), $filters);
         $summaries = $this->reports->summaries($query);
         $now = $this->deadlines->normalizeNow();
-        $studentRequests = in_array(($filters['report'] ?? 'summary'), ['summary', 'received'], true)
-            ? $this->studentRequestAccess->query($request->user(), $filters)->get()
-            : collect();
         $reportEntries = (clone $query)
             ->with(['documentType', 'originUnit', 'sender', 'recipients.unit'])
             ->withCount('recipients')->get()
             ->map(fn (Document $document): array => [
                 'kind' => 'document', 'code' => $document->code,
+                'is_external' => $document->solicitud_estudiante_id !== null,
                 'subject' => $document->subject, 'subtitle' => $document->documentType->name,
                 'origin_primary' => $document->originUnit->name,
-                'origin_secondary' => $document->sender?->name ?? '—',
+                'origin_secondary' => $document->sender?->name ?? ($document->solicitud_estudiante_id ? 'Remitente externo' : '—'),
                 'status' => $document->general_status->label(), 'status_value' => $document->general_status->value,
                 'status_secondary' => 'Prioridad: '.$document->priority->label().' · Clasificación: '.$document->confidentiality->label(),
                 'sent_at' => $document->sent_at ?? $document->created_at,
                 'deadline' => $this->deadlines->status($document, $now)->label().' · Fecha límite: '.($document->due_at?->timezone(config('app.timezone'))->format('d/m/Y H:i') ?? 'Sin fecha'),
                 'url' => route('documents.show', $document),
             ]);
-        $requestRows = $studentRequests->map(fn ($studentRequest): array => [
-            'kind' => 'student_request', 'code' => null,
-            'subject' => $studentRequest->asunto, 'subtitle' => 'Solicitud estudiantil',
-            'origin_primary' => $studentRequest->nombre_completo,
-            'origin_secondary' => $studentRequest->careerUnit?->name ?? $studentRequest->carrera,
-            'status' => $studentRequest->estado === 'recibido' ? 'Recibido' : 'Pendiente',
-            'status_value' => $studentRequest->estado === 'recibido' ? 'received' : 'sent',
-            'status_secondary' => 'Destino: '.($studentRequest->destinationUnit?->name ?? 'Unidad destinataria'),
-            'sent_at' => $studentRequest->created_at,
-            'deadline' => 'Sin fecha límite',
-            'url' => route('student-requests.show', $studentRequest),
-        ]);
-        $allReportRows = $reportEntries->concat($requestRows)->sortByDesc(fn (array $row) => $row['sent_at']->getTimestamp())->values();
+        $allReportRows = $reportEntries->sortByDesc(fn (array $row) => $row['sent_at']->getTimestamp())->values();
         $perPage = max(5, min(100, (int) config('reports.per_page', 25)));
         $currentPage = LengthAwarePaginator::resolveCurrentPage('report_entries_page');
         $reportEntries = new LengthAwarePaginator(
@@ -118,10 +102,7 @@ class DocumentReportController extends Controller
         $filters = $request->safe()->except('page');
         try {
             $query = $this->reports->query($request->user(), $filters);
-            $studentRequests = in_array(($filters['report'] ?? 'summary'), ['summary', 'received'], true)
-                ? $this->studentRequestAccess->query($request->user(), $filters)->get()
-                : collect();
-            $rowCount = $this->count($query) + $studentRequests->count();
+            $rowCount = $this->count($query);
             $maximum = $this->maxRows();
 
             if ($rowCount > $maximum) {
@@ -131,7 +112,7 @@ class DocumentReportController extends Controller
             }
 
             $documents = $this->reports->exportDocuments($query);
-            $rowCount = $documents->count() + $studentRequests->count();
+            $rowCount = $documents->count();
             if ($rowCount > $maximum) {
                 throw ValidationException::withMessages([
                     'export' => "La exportación contiene {$rowCount} filas. Reduzca el período o aplique filtros para no superar {$maximum}.",
@@ -139,7 +120,7 @@ class DocumentReportController extends Controller
             }
 
             if ($format === 'csv') {
-                $content = $this->reports->csvDocuments($documents, $studentRequests);
+                $content = $this->reports->csvDocuments($documents);
             } else {
                 $renderer = match ($format) {
                     'xlsx' => $this->xlsx,
@@ -148,7 +129,6 @@ class DocumentReportController extends Controller
                 $content = $renderer->render(
                     $documents,
                     $this->exportMetadata($request->user(), $filters, $rowCount),
-                    $studentRequests,
                 );
             }
             $this->audit->record($request->user(), AuditAction::REPORT_EXPORTED, newValues: [

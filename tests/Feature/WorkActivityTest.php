@@ -14,6 +14,8 @@ use Database\Seeders\AuthorizationSeeder;
 use Database\Seeders\DocumentTypeSeeder;
 use Database\Seeders\InstitutionalStructureSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class WorkActivityTest extends TestCase
@@ -42,6 +44,7 @@ class WorkActivityTest extends TestCase
             'expected_result' => 'Borrador de nota listo para autorización de Jefatura.',
             'priority' => 'high',
             'due_at' => now()->addDays(3)->format('Y-m-d'),
+            'target_unit_id' => $unit->id,
             'primary_assignee_id' => $secretary->id,
             'assignees' => [$secretary->id, $assistant->id],
         ])->assertRedirect();
@@ -51,7 +54,7 @@ class WorkActivityTest extends TestCase
         $this->assertSame($secretary->id, $activity->fresh()->load('assignees')->primaryAssignee()?->id);
         $this->assertSame(1, $secretary->notifications()->count());
         $this->actingAs($secretary)->get(route('activities.index'))->assertOk()
-            ->assertSee('Mis actividades asignadas')->assertSee('Redactar nota de respuesta');
+            ->assertSee('Tareas asignadas')->assertSee('Redactar nota de respuesta');
         $this->get(route('notifications.index'))->assertOk()->assertSee('Abrir actividad');
         $this->actingAs($outsider)->get(route('activities.show', $activity))->assertForbidden();
 
@@ -107,6 +110,7 @@ class WorkActivityTest extends TestCase
             'instructions' => 'No debe registrarse.',
             'expected_result' => 'Ninguno.',
             'priority' => 'normal',
+            'target_unit_id' => $unit->id,
             'primary_assignee_id' => $outsider->id,
             'assignees' => [$outsider->id],
         ])->assertSessionHasErrors('assignees');
@@ -136,6 +140,7 @@ class WorkActivityTest extends TestCase
             'instructions' => 'Revise el antecedente y prepare un borrador.',
             'expected_result' => 'Borrador para autorización.',
             'priority' => 'normal',
+            'target_unit_id' => $unit->id,
             'document_public_id' => $document->public_id,
             'primary_assignee_id' => $secretary->id,
             'assignees' => [$secretary->id],
@@ -179,6 +184,43 @@ class WorkActivityTest extends TestCase
             'decision' => 'complete',
         ])->assertRedirect();
         $this->assertSame(ActivityStatus::COMPLETED, $activity->fresh()->status);
+    }
+
+    public function test_activity_files_reject_disallowed_types_and_harden_preview_headers(): void
+    {
+        Storage::fake('documents');
+        config(['documents.disk' => 'documents']);
+        $unit = OrganizationalUnit::query()->careers()->orderBy('id')->firstOrFail();
+        $head = $this->user(RoleName::CAREER_HEAD, $unit);
+        $secretary = $this->user(RoleName::SECRETARY, $unit);
+
+        $this->actingAs($head)->post(route('activities.store'), [
+            'title' => 'Actividad con adjunto seguro',
+            'activity_type' => 'internal_work',
+            'instructions' => 'Revisar documentación permitida.',
+            'priority' => 'normal',
+            'target_unit_id' => $unit->id,
+            'primary_assignee_id' => $secretary->id,
+            'assignees' => [$secretary->id],
+        ])->assertRedirect();
+
+        $activity = WorkActivity::query()->sole();
+
+        $this->actingAs($secretary)->post(route('activities.files.store', $activity), [
+            'files' => [UploadedFile::fake()->createWithContent('malicioso.html', '<script>alert(1)</script>')],
+        ])->assertSessionHasErrors('files');
+
+        $this->actingAs($secretary)->post(route('activities.files.store', $activity), [
+            'files' => [UploadedFile::fake()->createWithContent('respaldo.pdf', "%PDF-1.4\nContenido\n%%EOF")],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $file = $activity->files()->sole();
+        $preview = $this->actingAs($head)->get(route('activities.files.preview', [$activity, $file]));
+        $preview->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Cache-Control', 'max-age=0, no-store, private');
+        $this->assertStringContainsString('inline;', (string) $preview->headers->get('Content-Disposition'));
     }
 
     private function user(RoleName $role, OrganizationalUnit $unit): User

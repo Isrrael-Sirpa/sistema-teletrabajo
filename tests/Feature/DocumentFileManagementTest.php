@@ -285,10 +285,10 @@ class DocumentFileManagementTest extends TestCase
         $this->uploadPdf($creator, $document, 'acta.pdf');
 
         $this->actingAs($creator)->get(route('documents.show', $document))
-            ->assertOk()->assertSee('Archivos adjuntos')->assertSee('acta.pdf')->assertSee('Adjuntar archivos');
+            ->assertOk()->assertSee('Archivos adjuntos')->assertSee('acta.pdf')->assertSee('Subir archivos');
 
         $this->actingAs($head)->get(route('documents.show', $document))
-            ->assertOk()->assertSee('acta.pdf')->assertDontSee('Adjuntar archivos');
+            ->assertOk()->assertSee('acta.pdf')->assertDontSee('Subir archivos');
     }
 
     private function uploadPdf(User $creator, Document $document, string $name = 'archivo.pdf'): DocumentFile

@@ -57,21 +57,22 @@ class DocumentInternalReviewTest extends TestCase
 
         $this->assertSame(1, $head->notifications()->count());
         $this->assertSame(1, $kardexHead->notifications()->count());
-        $this->assertSame(0, $secretary->notifications()->count());
+        $this->assertSame(1, $secretary->notifications()->count());
         $this->assertSame(0, $assistant->notifications()->count());
         $this->actingAs($secretary)->get(route('documents.show', $document))->assertForbidden();
         $this->actingAs($head)->get(route('documents.index', ['work' => 'pending_receive']))->assertSee($document->subject);
         $this->actingAs($kardexHead)->get(route('dashboard'))->assertOk()
-            ->assertSee('Encargado de Kardex')->assertSee($document->subject)->assertSee('Por recibir')->assertSee('1 adjunto')
+            ->assertSee('Responsable de Kardex')->assertSee($document->subject)->assertSee('Por recibir')->assertSee('1 adjunto')
             ->assertSee(route('documents.show', $document).'#destino-'.$kardexRecipient->id);
         $this->transition($secretary, $document, $careerRecipient, 'receive')->assertForbidden();
         $this->transition($head, $document, $kardexRecipient, 'receive')->assertForbidden();
         $this->transition($head, $document, $careerRecipient, 'receive')->assertRedirect();
         $this->assertSame(DocumentRecipientStatus::SENT, $kardexRecipient->fresh()->status);
-        $this->get(route('dashboard'))->assertSee('Por asignar')
-            ->assertSee(route('documents.show', $document).'#asignar-revision-'.$careerRecipient->id);
-        $this->actingAs($kardexHead)->get(route('dashboard'))->assertSee('Por recibir')->assertDontSee('Por asignar');
+        $this->get(route('dashboard'))->assertSee('Por revisar');
+        $this->transition($head, $document, $careerRecipient, 'start_review')->assertRedirect();
+        $this->actingAs($kardexHead)->get(route('dashboard'))->assertSee('Por recibir')->assertDontSee('Por decidir');
         $this->transition($kardexHead, $document, $kardexRecipient, 'receive')->assertRedirect();
+        $this->transition($kardexHead, $document, $kardexRecipient, 'start_review')->assertRedirect();
 
         $this->actingAs($head)->get(route('documents.show', $document))->assertSee('Asignar revisión')
             ->assertSee('id="asignar-revision-'.$careerRecipient->id.'"', false);
@@ -83,7 +84,7 @@ class DocumentInternalReviewTest extends TestCase
         $this->assign($head, $document, $careerRecipient, $secondSecretary, 'Verificar firmas.')->assertRedirect();
         $this->assign($kardexHead, $document, $kardexRecipient, $assistant, 'Verificar registro académico.')->assertRedirect();
         $this->assertSame(2, $careerRecipient->reviewTasks()->count());
-        $this->assertSame(DocumentStatus::RECEIVED, $document->fresh()->general_status);
+        $this->assertSame(DocumentStatus::IN_REVIEW, $document->fresh()->general_status);
 
         $task = $careerRecipient->reviewTasks()->where('assigned_to', $secretary->id)->sole();
         $this->actingAs($secretary)->get(route('reviews.mine'))->assertOk()
@@ -91,7 +92,9 @@ class DocumentInternalReviewTest extends TestCase
         $this->get(route('documents.show', $document))->assertOk()
             ->assertSee('Entregar revisión')->assertDontSee('Verificar registro académico.');
         $this->get(route('documents.files.download', [$document, $file]))->assertOk();
-        $this->get(route('reports.documents.index'))->assertViewHas('documents', fn ($documents) => $documents->isEmpty());
+        $this->get(route('reports.documents.index'))->assertViewHas('reportEntries', fn ($documents) => $documents->total() === 1);
+        $unassignedAssistant = $this->user(RoleName::SECRETARY_ASSISTANT, $career);
+        $this->actingAs($unassignedAssistant)->get(route('reports.documents.index'))->assertViewHas('reportEntries', fn ($documents) => $documents->isEmpty());
         $this->actingAs($secondSecretary)->patch(route('documents.reviews.update', [$document, $task]), [
             'recommendation' => 'reject',
             'message' => 'Tarea de otra persona.',
@@ -105,7 +108,7 @@ class DocumentInternalReviewTest extends TestCase
             'message' => 'Segundo intento.',
         ])->assertSessionHasErrors('message');
         $this->assertSame('Las fechas coinciden con el registro interno.', $task->fresh()->message);
-        $this->assertSame(DocumentRecipientStatus::RECEIVED, $careerRecipient->fresh()->status);
+        $this->assertSame(DocumentRecipientStatus::IN_REVIEW, $careerRecipient->fresh()->status);
         $this->assertNull($careerRecipient->fresh()->decided_by);
 
         $careerBoard = $this->actingAs($head)->get(route('reviews.unit'))->assertOk()
@@ -126,7 +129,6 @@ class DocumentInternalReviewTest extends TestCase
         $this->actingAs($head);
         $this->get(route('documents.show', $document))->assertSee('Las fechas coinciden con el registro interno.');
         $this->actingAs($sender)->get(route('documents.show', $document))->assertDontSee('Las fechas coinciden con el registro interno.');
-        $this->transition($head, $document, $careerRecipient, 'start_review')->assertRedirect();
         foreach (['approve', 'reject', 'return'] as $decision) {
             $this->transition($secretary, $document, $careerRecipient, $decision)->assertForbidden();
             $this->transition($kardexHead, $document, $careerRecipient, $decision)->assertForbidden();
@@ -158,6 +160,8 @@ class DocumentInternalReviewTest extends TestCase
         $secondRecipient = $document->recipients()->where('unit_id', $second->id)->sole();
         $this->transition($firstHead, $document, $firstRecipient, 'receive')->assertRedirect();
         $this->transition($secondHead, $document, $secondRecipient, 'receive')->assertRedirect();
+        $this->transition($firstHead, $document, $firstRecipient, 'start_review')->assertRedirect();
+        $this->transition($secondHead, $document, $secondRecipient, 'start_review')->assertRedirect();
         $this->assign($firstHead, $document, $firstRecipient, $firstAssistant, 'Primera revisión.')->assertRedirect();
         $firstTask = $firstRecipient->reviewTasks()->sole();
         $this->actingAs($firstAssistant)->patch(route('documents.reviews.update', [$document, $firstTask]), [
@@ -179,7 +183,8 @@ class DocumentInternalReviewTest extends TestCase
             'document_lock_version' => $document->fresh()->lock_version,
         ])->assertSessionHasNoErrors();
         $this->transition($firstHead, $document, $firstRecipient, 'receive')->assertRedirect();
-        $this->get(route('dashboard'))->assertSee('Por asignar')->assertSee('2 adjuntos')->assertDontSee('Por decidir');
+        $this->get(route('dashboard'))->assertSee('Por revisar')->assertSee('2 adjuntos')->assertDontSee('Por decidir');
+        $this->transition($firstHead, $document, $firstRecipient, 'start_review')->assertRedirect();
         $this->actingAs($secondHead)->get(route('dashboard'))->assertSee('1 adjunto')->assertDontSee('2 adjuntos');
         $this->assign($firstHead, $document, $firstRecipient, $firstAssistant, 'Revisar corrección.')->assertRedirect();
         $this->assign($secondHead, $document, $secondRecipient, $secondAssistant, 'Revisar envío original.')->assertRedirect();
@@ -204,7 +209,7 @@ class DocumentInternalReviewTest extends TestCase
     private function draft(User $sender): Document
     {
         return Document::query()->create([
-            'document_type_id' => DocumentType::query()->firstOrFail()->id,
+            'document_type_id' => DocumentType::query()->where('code', 'correspondencia')->sole()->id,
             'origin_unit_id' => $sender->organizational_unit_id,
             'created_by' => $sender->id,
             'subject' => 'Informe para revisión interna',

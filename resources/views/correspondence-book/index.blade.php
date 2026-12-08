@@ -82,7 +82,7 @@
                     <tbody class="divide-y divide-slate-100">
                         @forelse ($entries as $entry)
                             <tr>
-                                <td data-label="Cite" class="px-4 py-3 font-mono text-xs font-semibold text-slate-800">{{ $entry['code'] ?? '' }}</td>
+                                <td data-label="Cite" class="px-4 py-3 font-mono text-xs font-semibold text-slate-800">{{ $entry['code'] ?? (($entry['is_external'] ?? false) ? 'Sin CITE externo' : '') }}</td>
                                 <td data-label="Documento" class="px-4 py-3">
                                     <a href="{{ $entry['url'] }}" class="font-semibold text-institutional-700 hover:underline">{{ $entry['subject'] }}</a>
                                     <p class="mt-1 text-xs text-slate-500">{{ $entry['subtitle'] }}</p>

@@ -118,8 +118,8 @@ class WorkActivityController extends Controller
             'primary_assignee_id' => ['required', 'integer', 'min:1'],
             'assignees' => ['required', 'array', 'min:1'],
             'assignees.*' => ['integer', 'distinct', 'min:1'],
-            'files' => ['nullable', 'array', 'max:10'],
-            'files.*' => ['file', 'max:20480'],
+            'files' => ['nullable', 'array', 'max:'.(int) config('documents.uploads.max_files_per_request', 10)],
+            'files.*' => ['file', 'max:'.(int) config('documents.uploads.max_size_kb', 20_480)],
         ], [
             'title.required' => 'Indique la labor encomendada.',
             'instructions.required' => 'Explique qué debe realizar el personal asignado.',

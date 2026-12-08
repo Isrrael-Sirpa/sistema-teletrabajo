@@ -57,6 +57,7 @@ class DocumentEvent extends Model
             DocumentEventType::AUTHORIZATION_APPROVED => $actor.' autorizó el envío institucional.',
             DocumentEventType::AUTHORIZATION_RETURNED => $actor.' devolvió el borrador para corrección.',
             DocumentEventType::DOCUMENT_SENT => "{$actor} envió oficialmente el documento.",
+            DocumentEventType::EXTERNAL_REQUEST_RECEIVED => 'Se registró una solicitud externa desde el formulario público.',
             DocumentEventType::DOCUMENT_RECEIVED => "{$actor} recibió el documento por {$target}.",
             DocumentEventType::REVIEW_STARTED => "{$actor} inició la revisión para {$target}.",
             DocumentEventType::DOCUMENT_APPROVED => "Documento aprobado por {$actor} para {$target}.",

@@ -60,8 +60,8 @@ class CreateDemoUatUsers extends Command
                     throw new RuntimeException('El Administrador protegido no está activo con su rol institucional.');
                 }
 
-                $faculty = OrganizationalUnit::query()
-                    ->where('type', OrganizationalUnitType::FACULTY->value)->sole();
+                $viceDean = OrganizationalUnit::query()
+                    ->where('type', OrganizationalUnitType::VICE_DEAN_OFFICE->value)->sole();
                 $careers = OrganizationalUnit::query()->careers()->orderBy('id')->lockForUpdate()->get();
                 if ($careers->count() !== 9) {
                     throw new RuntimeException('Deben existir exactamente las nueve carreras antes de crear usuarios UAT.');
@@ -80,7 +80,7 @@ class CreateDemoUatUsers extends Command
 
                 foreach ($catalog as $key => $item) {
                     $career = $careers->firstWhere('name', $item['name']);
-                    if (! $career || $career->parent_id !== $faculty->id || ! $career->is_active) {
+                    if (! $career || $career->parent_id !== $viceDean->id || ! $career->is_active) {
                         throw new RuntimeException("La carrera {$item['name']} no existe, no está activa o tiene otro padre.");
                     }
 

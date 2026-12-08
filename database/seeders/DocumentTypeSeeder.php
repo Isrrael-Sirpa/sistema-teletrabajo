@@ -24,6 +24,7 @@ class DocumentTypeSeeder extends Seeder
         'correspondencia' => 'Correspondencia',
         'documento_kardex' => 'Documento de Kardex',
         'otros' => 'Otros',
+        'solicitud_estudiantil_externa' => 'Solicitud Estudiantil Externa',
     ];
 
     /** @var array<string, string> */
@@ -31,7 +32,8 @@ class DocumentTypeSeeder extends Seeder
         'carta' => 'CARTA', 'informe' => 'INF.', 'memorandum' => 'MEM.',
         'circular' => 'CIRC.', 'solicitud' => 'SOL.', 'resolucion' => 'RES.',
         'nota' => 'NOTA', 'formulario' => 'FORM.', 'certificacion' => 'CERT.',
-        'correspondencia' => 'CORR.', 'documento_kardex' => 'KARDEX', 'otros' => 'OTROS',
+            'correspondencia' => 'CORR.', 'documento_kardex' => 'KARDEX', 'otros' => 'OTROS',
+            'solicitud_estudiantil_externa' => 'SOL. EXT.',
     ];
 
     public function run(): void
@@ -47,7 +49,7 @@ class DocumentTypeSeeder extends Seeder
                     'name' => $name,
                     'code' => $code,
                     'correlative_label' => self::CORRELATIVE_LABELS[$code],
-                    'uses_correlative' => ! in_array($code, ['correspondencia', 'documento_kardex', 'otros'], true),
+                    'uses_correlative' => ! in_array($code, ['correspondencia', 'documento_kardex', 'otros', 'solicitud_estudiantil_externa'], true),
                     'description' => null,
                     'is_active' => true,
                     'created_by' => null,

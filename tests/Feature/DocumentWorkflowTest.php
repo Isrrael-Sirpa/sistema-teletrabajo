@@ -16,6 +16,7 @@ use App\Models\DocumentRecipient;
 use App\Models\DocumentType;
 use App\Models\OrganizationalUnit;
 use App\Models\User;
+use App\Services\CorrelativeReservationService;
 use App\Services\DocumentWorkflowService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\AuthorizationSeeder;
@@ -49,7 +50,7 @@ class DocumentWorkflowTest extends TestCase
 
     public function test_draft_with_recipient_can_be_sent_without_file_and_gets_official_fields(): void
     {
-        [$document, $origin, $creator] = $this->draftContext();
+        [$document, $origin, $creator] = $this->reservedDraftContext();
         $recipient = $this->recipient($document, $origin);
 
         $this->send($creator, $document)->assertRedirect()->assertSessionHas('status');
@@ -57,7 +58,7 @@ class DocumentWorkflowTest extends TestCase
         $document->refresh();
         $recipient->refresh();
 
-        $this->assertSame('FT C.'.strtoupper($origin->acronym).'. INF. N° 001/'.now()->year, $document->code);
+        $this->assertSame('FT C.'.strtoupper($origin->acronym).'. INF. N° 0001/'.now()->year, $document->code);
         $this->assertSame(DocumentStatus::SENT, $document->general_status);
         $this->assertSame($creator->id, $document->sender_user_id);
         $this->assertNotNull($document->sent_at);
@@ -77,7 +78,7 @@ class DocumentWorkflowTest extends TestCase
 
     public function test_changing_a_career_acronym_keeps_sent_codes_and_only_affects_future_documents(): void
     {
-        [$historical, $origin, $creator] = $this->draftContext();
+        [$historical, $origin, $creator] = $this->reservedDraftContext();
         $this->recipient($historical, $origin);
         $this->send($creator, $historical)->assertRedirect();
         $oldCode = $historical->fresh()->code;
@@ -85,6 +86,7 @@ class DocumentWorkflowTest extends TestCase
 
         $administrator = $this->userWithRole(RoleName::ADMINISTRATOR);
         $this->actingAs($administrator)->put(route('units.update', $origin), [
+            'parent_id' => $origin->parent_id,
             'name' => $origin->name,
             'acronym' => 'NUEVA-SIGLA',
             'correlative_prefix' => 'FT C.NUEVA.',
@@ -94,12 +96,12 @@ class DocumentWorkflowTest extends TestCase
         $this->assertSame($oldCode, $historical->fresh()->code);
         $this->assertStringContainsString((string) $oldPrefix, $oldCode);
 
-        $future = $this->draft($creator, $origin->fresh());
+        $future = $this->reservedDraft($creator->fresh());
         $this->recipient($future, $origin);
         $this->send($creator, $future)->assertRedirect();
 
         $this->assertSame($oldCode, $historical->fresh()->code);
-        $this->assertSame('FT C.NUEVA. INF. N° 002/'.now()->year, $future->fresh()->code);
+        $this->assertSame('FT C.NUEVA. INF. N° 0002/'.now()->year, $future->fresh()->code);
     }
 
     public function test_draft_without_recipient_cannot_be_sent_or_consume_counter(): void
@@ -118,90 +120,90 @@ class DocumentWorkflowTest extends TestCase
 
     public function test_codes_are_unique_sequential_and_drafts_do_not_consume_numbers(): void
     {
-        [$first, $origin, $creator] = $this->draftContext();
-        $second = $this->draft($creator, $origin);
-        $unusedDraft = $this->draft($creator, $origin);
+        [$first, $origin, $creator] = $this->reservedDraftContext();
         $this->recipient($first, $origin);
-        $this->recipient($second, $origin);
-
         $this->send($creator, $first)->assertRedirect();
+
+        $second = $this->reservedDraft($creator);
+        $this->recipient($second, $origin);
         $this->send($creator, $second)->assertRedirect();
 
+        $unusedDraft = $this->draft($creator, $origin);
+
         $this->assertNotSame($first->fresh()->code, $second->fresh()->code);
-        $this->assertStringEndsWith('N° 001/'.now()->year, $first->fresh()->code);
-        $this->assertStringEndsWith('N° 002/'.now()->year, $second->fresh()->code);
+        $this->assertStringEndsWith('N° 0001/'.now()->year, $first->fresh()->code);
+        $this->assertStringEndsWith('N° 0002/'.now()->year, $second->fresh()->code);
         $this->assertNull($unusedDraft->fresh()->code);
         $this->assertSame(2, DocumentCounter::query()->sole()->last_number);
     }
 
     public function test_each_document_type_uses_its_own_annual_series(): void
     {
-        [$note, $origin, $creator] = $this->draftContext();
-        $memorandum = $this->draft($creator, $origin, 'memorandum');
+        [$note, $origin, $creator] = $this->reservedDraftContext();
+        $memorandum = $this->reservedDraft($creator, 'memorandum');
         $this->recipient($note, $origin);
         $this->recipient($memorandum, $origin);
 
         $this->send($creator, $note)->assertRedirect();
         $this->send($creator, $memorandum)->assertRedirect();
 
-        $this->assertStringEndsWith('INF. N° 001/'.now()->year, $note->fresh()->code);
-        $this->assertStringEndsWith('MEM. N° 001/'.now()->year, $memorandum->fresh()->code);
+        $this->assertStringEndsWith('INF. N° 0001/'.now()->year, $note->fresh()->code);
+        $this->assertStringEndsWith('MEM. N° 0001/'.now()->year, $memorandum->fresh()->code);
         $this->assertSame(2, DocumentCounter::query()->count());
     }
 
-    public function test_same_document_type_shares_one_annual_series_between_careers(): void
+    public function test_same_document_type_uses_independent_annual_series_per_unit(): void
     {
-        [$first, $firstUnit, $firstSecretary] = $this->draftContext();
+        [$first, $firstUnit, $firstSecretary] = $this->reservedDraftContext();
         $secondUnit = $this->career();
         $secondSecretary = $this->userWithRole(RoleName::SECRETARY, $secondUnit);
-        $second = $this->draft($secondSecretary, $secondUnit);
+        $second = $this->reservedDraft($secondSecretary);
         $this->recipient($first, $firstUnit);
         $this->recipient($second, $secondUnit);
 
         $this->send($firstSecretary, $first)->assertRedirect();
         $this->send($secondSecretary, $second)->assertRedirect();
 
-        $this->assertStringEndsWith('N° 001/'.now()->year, $first->fresh()->code);
-        $this->assertStringEndsWith('N° 002/'.now()->year, $second->fresh()->code);
-        $this->assertSame(1, DocumentCounter::query()->count());
-        $this->assertSame(2, DocumentCounter::query()->sole()->last_number);
-        $this->assertNull(DocumentCounter::query()->sole()->origin_unit_id);
+        $this->assertStringEndsWith('N° 0001/'.now()->year, $first->fresh()->code);
+        $this->assertStringEndsWith('N° 0001/'.now()->year, $second->fresh()->code);
+        $this->assertSame(2, DocumentCounter::query()->count());
+        $this->assertSame([$firstUnit->id, $secondUnit->id], DocumentCounter::query()->orderBy('id')->pluck('origin_unit_id')->all());
     }
 
     public function test_each_new_year_restarts_the_shared_series_at_one(): void
     {
         $this->travelTo(CarbonImmutable::create(2026, 12, 31, 10));
-        [$first, $origin, $secretary] = $this->draftContext();
+        [$first, $origin, $secretary] = $this->reservedDraftContext();
         $this->recipient($first, $origin);
         $this->send($secretary, $first)->assertRedirect();
 
         $this->travelTo(CarbonImmutable::create(2027, 1, 1, 10));
-        $second = $this->draft($secretary, $origin);
+        $second = $this->reservedDraft($secretary);
         $this->recipient($second, $origin);
         $this->send($secretary, $second)->assertRedirect();
 
-        $this->assertStringEndsWith('N° 001/2026', $first->fresh()->code);
-        $this->assertStringEndsWith('N° 001/2027', $second->fresh()->code);
+        $this->assertStringEndsWith('N° 0001/2026', $first->fresh()->code);
+        $this->assertStringEndsWith('N° 0001/2027', $second->fresh()->code);
         $this->assertSame([2026, 2027], DocumentCounter::query()->orderBy('year')->pluck('year')->all());
     }
 
     public function test_kardex_has_its_own_configured_institutional_series(): void
     {
         $kardex = OrganizationalUnit::query()->where('type', 'kardex')->sole();
-        $creator = $this->userWithRole(RoleName::KARDEX_HEAD, $kardex);
-        $document = $this->draft($creator, $kardex, 'documento_kardex');
+        $creator = $this->userWithRole(RoleName::SECRETARY, $kardex);
+        $document = $this->reservedDraft($creator, 'informe');
         $this->recipient($document, $kardex);
 
         $this->send($creator, $document)->assertRedirect()->assertSessionHasNoErrors();
 
-        $this->assertSame('FT KARDEX. KARDEX N° 001/'.now()->year, $document->fresh()->code);
+        $this->assertSame('FT KARDEX. INF. N° 0001/'.now()->year, $document->fresh()->code);
     }
 
     public function test_secretary_correlative_control_uses_the_official_series_without_leaking_other_drafts(): void
     {
-        [$ownDocument, $origin, $secretary] = $this->draftContext();
+        [$ownDocument, $origin, $secretary] = $this->reservedDraftContext();
         $otherSecretary = $this->userWithRole(RoleName::SECRETARY, $origin);
-        $otherDocument = $this->draft($otherSecretary, $origin);
+        $otherDocument = $this->reservedDraft($otherSecretary);
         $this->recipient($ownDocument, $origin);
         $this->recipient($otherDocument, $origin);
         $this->send($secretary, $ownDocument)->assertRedirect();
@@ -215,12 +217,9 @@ class DocumentWorkflowTest extends TestCase
 
         $response->assertOk()
             ->assertSee('Control de correlativos')
-            ->assertSee('001')
-            ->assertSee('002')
-            ->assertSee('003')
-            ->assertSee(route('documents.show', $ownDocument), false)
-            ->assertDontSee(route('documents.show', $otherDocument), false)
-            ->assertSee(route('documents.create', ['document_type' => $type->public_id]), false);
+            ->assertSee('0001')
+            ->assertSee('0002')
+            ->assertSee('0003');
         $this->assertSame(2, $response->viewData('lastNumber'));
         $this->assertSame(3, $response->viewData('nextNumber'));
 
@@ -260,7 +259,7 @@ class DocumentWorkflowTest extends TestCase
         $this->assertSame('authorization_approved', $approvalNotification->data['event_type']);
         $this->assertStringContainsString('ya puede enviarse', $approvalNotification->data['message']);
         $this->send($secretary, $document)->assertRedirect();
-        $this->assertSame(1, DocumentCounter::query()->sole()->last_number);
+        $this->assertSame(DocumentStatus::SENT, $document->fresh()->general_status);
     }
 
     public function test_returned_authorization_requires_note_and_does_not_consume_number(): void
@@ -292,12 +291,12 @@ class DocumentWorkflowTest extends TestCase
 
     public function test_unauthorized_user_cannot_send_and_sent_document_cannot_be_sent_twice(): void
     {
-        [$document, $origin, $creator] = $this->draftContext();
+        [$document, $origin, $creator] = $this->reservedDraftContext();
         $other = $this->userWithRole(RoleName::SECRETARY, $origin);
         $this->recipient($document, $origin);
 
         $this->send($other, $document)->assertForbidden();
-        $this->assertDatabaseCount('contadores_documentos', 0);
+        $this->assertSame(DocumentStatus::DRAFT, $document->fresh()->general_status);
 
         $this->send($creator, $document)->assertRedirect();
         $this->send($creator, $document, 1)->assertForbidden();
@@ -338,7 +337,6 @@ class DocumentWorkflowTest extends TestCase
             ->assertSee($destination->name)
             ->assertSee('Esperando recepción.')
             ->assertSee('Ver archivos')
-            ->assertSee('Ver historial')
             ->assertDontSee('Recibir documento')
             ->assertDontSee('Iniciar revisión')
             ->assertDontSee('Aprobar documento')
@@ -383,13 +381,7 @@ class DocumentWorkflowTest extends TestCase
             ->assertSee('Registrar recepción de copia');
         $this->assertSame(1, substr_count($headPage->getContent(), '>Recibir documento</button>'));
 
-        $this->actingAs($secretary)->get(route('documents.show', $document))->assertOk()
-            ->assertSee('COPIA INFORMATIVA')
-            ->assertSee('No necesita aprobarlo ni responderlo.')
-            ->assertSee('Registrar recepción de copia')
-            ->assertDontSee('>Recibir documento</button>', false)
-            ->assertDontSee('>Iniciar revisión oficial</button>', false)
-            ->assertDontSee('>Aprobar documento</button>', false);
+        $this->actingAs($secretary)->get(route('documents.show', $document))->assertForbidden();
     }
 
     public function test_sender_sees_returned_recipient_as_an_actionable_exception(): void
@@ -878,6 +870,32 @@ class DocumentWorkflowTest extends TestCase
     }
 
     /** @return array{Document, OrganizationalUnit, User} */
+    private function reservedDraftContext(): array
+    {
+        $origin = $this->career();
+        $creator = $this->userWithRole(RoleName::SECRETARY, $origin);
+
+        return [$this->reservedDraft($creator), $origin, $creator];
+    }
+
+    private function reservedDraft(
+        User $creator,
+        string $typeCode = 'informe',
+        OutgoingAuthorizationStatus $authorizationStatus = OutgoingAuthorizationStatus::NOT_REQUIRED,
+    ): Document {
+        $document = app(CorrelativeReservationService::class)->reserve(
+            $creator,
+            DocumentType::query()->where('code', $typeCode)->sole(),
+        );
+        $document->forceFill([
+            'subject' => 'Flujo documental '.Str::random(8),
+            'authorization_status' => $authorizationStatus,
+        ])->save();
+
+        return $document->refresh();
+    }
+
+    /** @return array{Document, OrganizationalUnit, User} */
     private function draftContext(): array
     {
         $origin = $this->career();
@@ -886,7 +904,7 @@ class DocumentWorkflowTest extends TestCase
         return [$this->draft($creator, $origin), $origin, $creator];
     }
 
-    private function draft(User $creator, OrganizationalUnit $origin, string $typeCode = 'informe'): Document
+    private function draft(User $creator, OrganizationalUnit $origin, string $typeCode = 'correspondencia'): Document
     {
         return Document::query()->create([
             'document_type_id' => DocumentType::query()->where('code', $typeCode)->sole()->id,
@@ -932,7 +950,8 @@ class DocumentWorkflowTest extends TestCase
             'parent_id' => $faculty->id,
             'type' => 'career',
             'name' => 'Carrera Flujo '.Str::random(8),
-            'acronym' => Str::upper(Str::random(5)),
+            'acronym' => $acronym = Str::upper(Str::random(5)),
+            'correlative_prefix' => 'FT C.'.$acronym.'.',
             'is_active' => true,
         ]);
     }

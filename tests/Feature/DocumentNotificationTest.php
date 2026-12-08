@@ -59,12 +59,12 @@ class DocumentNotificationTest extends TestCase
         );
 
         $this->assertSame(1, $head->notifications()->count());
-        $this->assertSame(0, $secretary->notifications()->count());
+        $this->assertSame(1, $secretary->notifications()->count());
         $this->assertSame(1, $direct->notifications()->count());
         $this->assertSame(0, $inactiveSecretary->notifications()->count());
         $this->assertSame(0, $extra->notifications()->count());
         $this->assertSame(0, $actor->notifications()->count());
-        $this->assertDatabaseCount('notificaciones', 2);
+        $this->assertDatabaseCount('notificaciones', 3);
         $this->assertSame($origin->id, $document->origin_unit_id);
     }
 

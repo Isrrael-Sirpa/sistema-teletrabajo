@@ -2,8 +2,8 @@
 
 use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\EnsurePermissionOrDelegation;
+use App\Http\Middleware\EnsureUserHasValidRole;
 use App\Http\Middleware\EnsureUserIsActive;
-use App\Http\Middleware\LimitStudentRequestAttempts;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -24,7 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'active.user' => EnsureUserIsActive::class,
-            'student.requests.limit' => LimitStudentRequestAttempts::class,
+            'valid.role' => EnsureUserHasValidRole::class,
             'permission_or_delegation' => EnsurePermissionOrDelegation::class,
             'permission' => PermissionMiddleware::class,
             'role' => RoleMiddleware::class,

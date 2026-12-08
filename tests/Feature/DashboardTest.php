@@ -60,15 +60,22 @@ class DashboardTest extends TestCase
         $response->assertSee(route('documents.index', ['status' => 'sent']), false);
     }
 
-    public function test_co_administrator_uses_the_global_dashboard(): void
+    public function test_co_administrator_uses_unit_dashboard_for_assigned_unit(): void
     {
-        $coAdmin = $this->user(RoleName::CO_ADMINISTRATOR);
+        $unit = OrganizationalUnit::query()->create([
+            'parent_id' => $this->faculty->id,
+            'type' => 'vice_dean_office',
+            'name' => 'Vicedecanato',
+            'acronym' => 'VIC',
+            'is_active' => true,
+        ]);
+        $coAdmin = $this->user(RoleName::CO_ADMINISTRATOR, $unit);
 
         $this->actingAs($coAdmin)->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Ámbito institucional')
-            ->assertSee('Carreras activas')
-            ->assertSee('Gestionar usuarios');
+            ->assertSee($unit->name)
+            ->assertSee('Documentos pendientes')
+            ->assertDontSee('Ámbito institucional');
     }
 
     public function test_head_dashboard_is_limited_to_its_career_and_participation(): void
@@ -86,7 +93,7 @@ class DashboardTest extends TestCase
 
         $response->assertOk()->assertSee($careerA->name)->assertSee($visible->subject)->assertDontSee($hidden->subject);
         $this->assertSame([$visible->id], $response->viewData('unitPending')->pluck('document.id')->all());
-        $response->assertSee('Documentos pendientes')->assertSee('Recibir documento')->assertSee('Tareas del equipo');
+        $response->assertSee('Documentos pendientes')->assertSee('Recibir documento')->assertSee('Actividades del equipo');
     }
 
     public function test_secretary_sees_only_permitted_daily_work_and_own_drafts(): void
@@ -208,7 +215,7 @@ class DashboardTest extends TestCase
         $items = $response->viewData('unitPending');
 
         $this->assertSame(['Estado sent', 'Estado received', 'Estado in_review'], $items->pluck('document.subject')->all());
-        $this->assertSame(['Por recibir', 'Por asignar', 'Por decidir'], $items->pluck('step')->all());
+        $this->assertSame(['Por recibir', 'Por revisar', 'Por decidir'], $items->pluck('step')->all());
         $this->get(route('documents.index', ['work' => 'unit_pending']))->assertOk()
             ->assertSee('Estado sent')->assertSee('Estado in_review')->assertDontSee('Estado approved')->assertDontSee('Estado rejected');
         $this->actingAs($secretary)->get(route('documents.index', ['work' => 'unit_pending']))->assertOk()->assertDontSee('Estado sent');

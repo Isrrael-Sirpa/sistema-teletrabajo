@@ -83,7 +83,8 @@ class ProductionSecurityTest extends TestCase
 
         $this->assertStringContainsString('APP_ENV=production', $example);
         $this->assertStringContainsString('APP_DEBUG=false', $example);
-        $this->assertStringContainsString('DB_CONNECTION=pgsql', $example);
+        $this->assertStringContainsString('DB_CONNECTION=mysql', $example);
+        $this->assertStringContainsString('DB_CHARSET=utf8mb4', $example);
         $this->assertStringContainsString('DB_USERNAME=sistema_teletrabajo_app', $example);
         $this->assertStringContainsString('SESSION_DRIVER=database', $example);
         $this->assertStringContainsString('SESSION_SECURE_COOKIE=true', $example);
@@ -92,6 +93,7 @@ class ProductionSecurityTest extends TestCase
         $this->assertStringContainsString('LOG_STACK=daily', $example);
         $this->assertStringNotContainsString('DB_USERNAME=postgres', $example);
         $this->assertDoesNotMatchRegularExpression('/^APP_KEY=.+$/m', $example);
+        $this->assertDoesNotMatchRegularExpression('/^DB_PASSWORD=.+$/m', $example);
         $this->assertNotContains('*', config('trustedproxy.proxies'));
     }
 

@@ -32,7 +32,7 @@
                 <div id="document_type_id" class="mt-2 flex min-h-11 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-semibold text-slate-800">{{ $document->documentType->name }}</div>
                 <p id="document-type-help" class="ft-field-help">El tipo documental queda bloqueado porque el cite ya fue reservado.</p>
             @else
-                <select id="document_type_id" name="document_type_id" required class="mt-2 block min-h-11 w-full" aria-describedby="document-type-help @error('document_type_id') document-type-error @enderror" @error('document_type_id') aria-invalid="true" @enderror>
+                <select id="document_type_id" name="document_type_id" required class="mt-2 block min-h-11 w-full" @error('document_type_id') aria-describedby="document-type-error" aria-invalid="true" @enderror>
                     <option value="">Seleccione una opción</option>
                     @foreach ($documentTypes as $documentType)
                         <option value="{{ $documentType->id }}" @selected((string) old('document_type_id', $document->document_type_id ?? $selectedDocumentTypeId ?? '') === (string) $documentType->id)>{{ $documentType->name }}</option>
@@ -45,7 +45,7 @@
         <div>
             @if ($canSelectOrigin)
                 <label for="origin_unit_id" class="block text-sm font-bold text-slate-800">Unidad de origen <span class="text-red-700" aria-hidden="true">*</span></label>
-                <select id="origin_unit_id" name="origin_unit_id" required class="mt-2 block min-h-11 w-full" aria-describedby="origin-help @error('origin_unit_id') origin-error @enderror" @error('origin_unit_id') aria-invalid="true" @enderror>
+                <select id="origin_unit_id" name="origin_unit_id" required class="mt-2 block min-h-11 w-full" @error('origin_unit_id') aria-describedby="origin-error" aria-invalid="true" @enderror>
                     <option value="">Seleccione una opción</option>
                     @foreach ($originUnits as $unit)
                         <option value="{{ $unit->id }}" @selected((string) old('origin_unit_id', $document->origin_unit_id ?? $defaultOriginId ?? '') === (string) $unit->id)>{{ $unit->name }} ({{ $unit->type->label() }})</option>
@@ -75,7 +75,7 @@
     <div class="mt-5 grid gap-6 sm:grid-cols-2">
         <div>
             <label for="priority" class="block text-sm font-bold text-slate-800">Prioridad <span class="text-red-700" aria-hidden="true">*</span></label>
-            <select id="priority" name="priority" required class="mt-2 block min-h-11 w-full" aria-describedby="priority-help @error('priority') priority-error @enderror" @error('priority') aria-invalid="true" @enderror>
+            <select id="priority" name="priority" required class="mt-2 block min-h-11 w-full" @error('priority') aria-describedby="priority-error" aria-invalid="true" @enderror>
                 @foreach ($priorities as $priority)
                     <option value="{{ $priority->value }}" @selected(old('priority', isset($document) ? $document->priority->value : 'normal') === $priority->value)>{{ $priority->label() }}</option>
                 @endforeach
@@ -85,7 +85,7 @@
 
         <div>
             <label for="confidentiality" class="block text-sm font-bold text-slate-800">Confidencialidad <span class="text-red-700" aria-hidden="true">*</span></label>
-            <select id="confidentiality" name="confidentiality" required class="mt-2 block min-h-11 w-full" aria-describedby="confidentiality-help @error('confidentiality') confidentiality-error @enderror" @error('confidentiality') aria-invalid="true" @enderror>
+            <select id="confidentiality" name="confidentiality" required class="mt-2 block min-h-11 w-full" @error('confidentiality') aria-describedby="confidentiality-error" aria-invalid="true" @enderror>
                 @foreach ($confidentialities as $confidentiality)
                     <option value="{{ $confidentiality->value }}" @selected(old('confidentiality', isset($document) ? $document->confidentiality->value : 'normal') === $confidentiality->value)>{{ $confidentiality->label() }}</option>
                 @endforeach
@@ -95,7 +95,7 @@
 
         <div>
             <label for="due_at" class="block text-sm font-bold text-slate-800">Fecha límite <span class="font-normal text-slate-500">(opcional)</span></label>
-            <input id="due_at" name="due_at" type="date" min="{{ now()->toDateString() }}" value="{{ old('due_at', isset($document) ? $document->due_at?->toDateString() : '') }}" class="mt-2 block min-h-11 w-full" aria-describedby="due-at-help @error('due_at') due-at-error @enderror" @error('due_at') aria-invalid="true" @enderror>
+            <input id="due_at" name="due_at" type="date" min="{{ now()->toDateString() }}" value="{{ old('due_at', isset($document) ? $document->due_at?->toDateString() : '') }}" class="mt-2 block min-h-11 w-full" @error('due_at') aria-describedby="due-at-error" aria-invalid="true" @enderror>
             @error('due_at')<p id="due-at-error" class="ft-field-error">{{ $message }}</p>@enderror
         </div>
     </div>

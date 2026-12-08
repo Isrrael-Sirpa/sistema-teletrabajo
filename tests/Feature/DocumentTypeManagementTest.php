@@ -31,6 +31,7 @@ class DocumentTypeManagementTest extends TestCase
         'Correspondencia',
         'Documento de Kardex',
         'Otros',
+        'Solicitud Estudiantil Externa',
     ];
 
     protected function setUp(): void
@@ -45,7 +46,7 @@ class DocumentTypeManagementTest extends TestCase
 
     public function test_initial_document_types_are_seeded(): void
     {
-        $this->assertSame(12, DocumentType::query()->count());
+        $this->assertSame(13, DocumentType::query()->count());
 
         foreach (self::INITIAL_NAMES as $name) {
             $this->assertDatabaseHas('tipos_documentos', [
@@ -68,7 +69,7 @@ class DocumentTypeManagementTest extends TestCase
         $this->seed(DocumentTypeSeeder::class);
 
         $type->refresh();
-        $this->assertSame(12, DocumentType::query()->count());
+        $this->assertSame(13, DocumentType::query()->count());
         $this->assertSame('Informe institucional personalizado', $type->name);
         $this->assertSame('Descripción definida por administración.', $type->description);
         $this->assertFalse($type->is_active);
@@ -183,7 +184,7 @@ class DocumentTypeManagementTest extends TestCase
             'name' => 'resolución',
         ])->assertSessionHasErrors('name');
 
-        $this->assertSame(12, DocumentType::query()->count());
+        $this->assertSame(13, DocumentType::query()->count());
     }
 
     private function userWithRole(RoleName $role): User

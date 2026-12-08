@@ -458,6 +458,13 @@ class DocumentWorkflowService
             $lockedRecipient->lock_version++;
             $lockedRecipient->save();
 
+            if ($transition === DocumentTransition::RECEIVE && $lockedDocument->solicitud_estudiante_id !== null) {
+                $lockedDocument->solicitudEstudiante()->whereNull('received_at')->update([
+                    'estado' => 'recibido',
+                    'received_at' => $now,
+                ]);
+            }
+
             if (in_array($transition, [DocumentTransition::APPROVE, DocumentTransition::RETURN, DocumentTransition::REJECT], true)) {
                 $lockedRecipient->reviewTasks()
                     ->pending()

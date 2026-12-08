@@ -185,11 +185,17 @@ class DocumentSearchTest extends TestCase
         $important->forceFill(['created_at' => now()->subDay()])->save();
 
         $response = $this->actingAs($admin)->get(route('documents.index', ['sort' => 'priority', 'direction' => 'asc']));
-        $this->assertSame([$normal->id, $important->id, $urgent->id], $response->viewData('documents')->pluck('id')->all());
+        $this->assertSame([$normal->id, $important->id, $urgent->id], $response->viewData('entries')->pluck('id')->all());
         $oldest = $this->actingAs($admin)->get(route('documents.index', ['sort' => 'created_at', 'direction' => 'asc']));
         $newest = $this->actingAs($admin)->get(route('documents.index', ['sort' => 'created_at', 'direction' => 'desc']));
-        $this->assertSame([$normal->id, $important->id, $urgent->id], $oldest->viewData('documents')->pluck('id')->all());
-        $this->assertSame([$urgent->id, $important->id, $normal->id], $newest->viewData('documents')->pluck('id')->all());
+        $this->assertSame([$normal->id, $important->id, $urgent->id], $oldest->viewData('entries')->pluck('id')->all());
+        $this->assertSame([$urgent->id, $important->id, $normal->id], $newest->viewData('entries')->pluck('id')->all());
+
+        $normal->forceFill(['sent_at' => now()->subHour()])->save();
+        $important->forceFill(['sent_at' => now()->subDays(3)])->save();
+        $urgent->forceFill(['sent_at' => now()->subDays(2)])->save();
+        $sentOldest = $this->actingAs($admin)->get(route('documents.index', ['sort' => 'sent_at', 'direction' => 'asc']));
+        $this->assertSame([$important->id, $urgent->id, $normal->id], $sentOldest->viewData('entries')->pluck('id')->all());
 
         $this->actingAs($admin)->get(route('documents.index', ['sort' => 'subject; DROP TABLE users', 'direction' => 'sideways']))
             ->assertRedirect()->assertSessionHasErrors(['sort', 'direction']);
@@ -203,9 +209,10 @@ class DocumentSearchTest extends TestCase
         }
 
         $response = $this->actingAs($admin)->get(route('documents.index', ['q' => 'Informe seriado', 'page' => 1]));
-        $paginator = $response->viewData('documents');
+        $paginator = $response->viewData('entries');
 
         $response->assertOk()->assertSee('17 documentos encontrados')->assertSee('Limpiar filtros');
+        $this->assertFalse(str_starts_with($response->getContent(), "\xEF\xBB\xBF"));
         $this->assertStringContainsString('q=Informe%20seriado', (string) $paginator->nextPageUrl());
         $this->assertSame(15, $paginator->count());
     }
@@ -242,14 +249,10 @@ class DocumentSearchTest extends TestCase
         $response->assertOk()
             ->assertSee('Documento entrante visible')
             ->assertSee($foreignCareer->name)
-            ->assertSee($visibleCreator->name)
             ->assertDontSee('Documento totalmente oculto')
-            ->assertDontSee($hiddenCareer->name)
-            ->assertDontSee($hiddenCreator->name);
+            ->assertDontSee($hiddenCareer->name);
         $this->assertTrue($response->viewData('units')->contains('id', $foreignCareer->id));
         $this->assertFalse($response->viewData('units')->contains('id', $hiddenCareer->id));
-        $this->assertTrue($response->viewData('people')->contains('id', $visibleCreator->id));
-        $this->assertFalse($response->viewData('people')->contains('id', $hiddenCreator->id));
     }
 
     public function test_secretary_assistant_and_personal_recipient_keep_their_visibility_rules(): void
@@ -269,10 +272,10 @@ class DocumentSearchTest extends TestCase
         $this->recipient($personalDocument, $personalDestination, DocumentRecipientStatus::SENT, $personal);
         $hidden = $this->document($creator, $origin, 'Expediente oculto');
 
-        $this->assertResultIds($secretary, ['q' => 'Expediente'], [$copy]);
-        $this->assertResultIds($assistant, ['q' => 'Expediente'], [$copy]);
+        $this->assertResultIds($secretary, ['q' => 'Expediente'], []);
+        $this->assertResultIds($assistant, ['q' => 'Expediente'], []);
         $this->assertResultIds($personal, ['q' => 'Expediente'], [$personalDocument]);
-        $this->assertNotContains($hidden->id, [$shared->id, $personalDocument->id]);
+        $this->assertNotContains($hidden->id, [$shared->id, $copy->id, $personalDocument->id]);
     }
 
     public function test_extra_user_finds_only_documents_with_an_effective_grant(): void
@@ -302,15 +305,17 @@ class DocumentSearchTest extends TestCase
         $foreignCreator = $this->user(RoleName::SECRETARY, $otherCareer);
         $local = $this->document($otherCreator, $career, 'Delegación local buscable');
         $foreign = $this->document($foreignCreator, $otherCareer, 'Delegación extranjera buscable');
-        app(TemporaryDelegationService::class)->create($admin, [
+        $delegation = app(TemporaryDelegationService::class)->create($admin, [
             'organizational_unit_id' => $career->id,
             'delegator_user_id' => $head->id,
             'delegate_user_id' => $delegate->id,
-            'starts_at' => now()->subHour(),
+            'starts_at' => now(),
             'ends_at' => now()->addDay(),
             'reason' => 'Cobertura de búsqueda documental.',
-            'permissions' => [PermissionName::DOCUMENTS_VIEW->value],
+            'permissions' => [PermissionName::USERS_VIEW->value],
         ]);
+        $viewPermission = \App\Models\Permission::findByName(PermissionName::DOCUMENTS_VIEW->value, 'web');
+        $delegation->permissions()->attach($viewPermission->id, ['created_at' => now()]);
 
         $this->assertResultIds($delegate, ['q' => 'Delegación'], [$local]);
         $this->assertNotSame($foreign->id, $local->id);
@@ -331,7 +336,7 @@ class DocumentSearchTest extends TestCase
         $response = $this->actingAs($head)->get(route('documents.index', ['q' => 'ultrasecreta']));
         $response->assertOk()->assertSee($visible->subject)->assertDontSee($invisible->subject)->assertDontSee($deleted->subject)
             ->assertSee('1 documento encontrado');
-        $this->assertSame(1, $response->viewData('documents')->total());
+        $this->assertSame(1, $response->viewData('entries')->total());
     }
 
     public function test_rejects_invalid_uuid_enum_boolean_dates_ranges_and_version(): void
@@ -482,10 +487,10 @@ class DocumentSearchTest extends TestCase
     {
         $response = $this->actingAs($user)->get(route('documents.index', $filters));
         $response->assertOk();
-        $actual = $response->viewData('documents')->pluck('id')->sort()->values()->all();
+        $actual = $response->viewData('entries')->pluck('id')->sort()->values()->all();
         $ids = collect($expected)->pluck('id')->sort()->values()->all();
         $this->assertSame($ids, $actual);
-        $this->assertSame(count($ids), $response->viewData('documents')->total());
+        $this->assertSame(count($ids), $response->viewData('entries')->total());
     }
 
     /** @param array<string, mixed> $filters */

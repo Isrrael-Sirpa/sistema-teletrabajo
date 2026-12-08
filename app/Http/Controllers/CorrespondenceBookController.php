@@ -10,7 +10,6 @@ use App\Models\DocumentRecipient;
 use App\Models\DocumentType;
 use App\Models\OrganizationalUnit;
 use App\Models\User;
-use App\Services\SolicitudEstudianteAccessService;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,7 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class CorrespondenceBookController extends Controller
 {
-    public function index(Request $request, SolicitudEstudianteAccessService $studentRequestAccess): View
+    public function index(Request $request): View
     {
         $user = $request->user();
         $this->authorizeAccess($user);
@@ -93,17 +92,14 @@ class CorrespondenceBookController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        $studentUnitIds = $isGlobal
-            ? ($selectedUnit ? [(int) $selectedUnit->getKey()] : OrganizationalUnit::query()->active()->pluck('id')->map(fn ($id) => (int) $id)->all())
-            : $studentRequestAccess->unitIdsFor($user);
-        $studentRequests = $studentRequestAccess->query($user, $filters, $studentUnitIds)->get();
         $documentRows = $documentEntries->map(function (DocumentRecipient $entry): array {
             $document = $entry->document;
 
             return [
                 'kind' => 'document', 'code' => $document->code,
+                'is_external' => $document->solicitud_estudiante_id !== null,
                 'subject' => $document->subject, 'subtitle' => $document->documentType->name,
-                'sender' => $document->sender?->name ?? 'Sin remitente registrado',
+                'sender' => $document->sender?->name ?? ($document->solicitud_estudiante_id ? 'Remitente externo' : 'Sin remitente registrado'),
                 'origin' => $document->originUnit->name,
                 'sent_at' => $document->sent_at,
                 'destination' => $entry->unit->name.($entry->user ? ' · '.$entry->user->name : ''),
@@ -112,18 +108,7 @@ class CorrespondenceBookController extends Controller
                 'url' => route('documents.show', $document),
             ];
         });
-        $requestRows = $studentRequests->map(fn ($studentRequest): array => [
-            'kind' => 'student_request', 'code' => null,
-            'subject' => $studentRequest->asunto, 'subtitle' => 'Solicitud estudiantil',
-            'sender' => $studentRequest->nombre_completo,
-            'origin' => $studentRequest->careerUnit?->name ?? $studentRequest->carrera,
-            'sent_at' => $studentRequest->created_at,
-            'destination' => $studentRequest->destinationUnit?->name ?? 'Unidad destinataria',
-            'received_at' => $studentRequest->received_at,
-            'observations' => '',
-            'url' => route('student-requests.show', $studentRequest),
-        ]);
-        $allEntries = $documentRows->concat($requestRows)
+        $allEntries = $documentRows
             ->sortByDesc(fn (array $entry) => $entry['sent_at']?->getTimestamp() ?? 0)->values();
         $perPage = $request->routeIs('correspondence-book.pdf') ? 10000 : 25;
         $currentPage = LengthAwarePaginator::resolveCurrentPage();
@@ -148,9 +133,9 @@ class CorrespondenceBookController extends Controller
         ]);
     }
 
-    public function pdf(Request $request, SolicitudEstudianteAccessService $studentRequestAccess): Response
+    public function pdf(Request $request): Response
     {
-        $htmlResponse = $this->index($request, $studentRequestAccess);
+        $htmlResponse = $this->index($request);
         $responseData = $htmlResponse->getData();
         $entries = $responseData['entries']->getCollection();
         $data = $responseData;
