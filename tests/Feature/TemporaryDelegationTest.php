@@ -69,14 +69,14 @@ class TemporaryDelegationTest extends TestCase
         $administrator = $this->user(RoleName::ADMINISTRATOR);
         $delegation = $this->createDelegation($administrator, permissions: [
             PermissionName::USERS_VIEW,
-            PermissionName::DOCUMENTS_VIEW,
+            PermissionName::DOCUMENTS_SEND,
         ]);
 
         $this->assertSame($this->head->id, $delegation->delegator_user_id);
         $this->assertSame($this->secretary->id, $delegation->delegate_user_id);
         $this->assertSame($administrator->id, $delegation->authorized_by);
         $this->assertEqualsCanonicalizing(
-            [PermissionName::USERS_VIEW->value, PermissionName::DOCUMENTS_VIEW->value],
+            [PermissionName::USERS_VIEW->value, PermissionName::DOCUMENTS_SEND->value],
             $delegation->permissions->pluck('name')->all(),
         );
         $this->assertDatabaseHas('registros_auditoria', [
@@ -89,8 +89,22 @@ class TemporaryDelegationTest extends TestCase
 
     public function test_co_administrator_and_titular_head_can_create_with_their_allowed_scope(): void
     {
-        $coAdministrator = $this->user(RoleName::CO_ADMINISTRATOR);
-        $coDelegation = $this->createDelegation($coAdministrator);
+        $faculty = OrganizationalUnit::query()->where('type', 'faculty')->sole();
+        $coUnit = OrganizationalUnit::query()->create([
+            'parent_id' => $faculty->id,
+            'type' => 'vice_dean_office',
+            'name' => 'Vicedecanato Delegable',
+            'acronym' => 'VIC'.Str::upper(Str::random(4)),
+            'is_active' => true,
+        ]);
+        $coAdministrator = $this->user(RoleName::CO_ADMINISTRATOR, $coUnit);
+        $coSecretary = $this->user(RoleName::SECRETARY, $coUnit);
+        $coDelegation = $this->createDelegation(
+            $coAdministrator,
+            $coUnit,
+            $coAdministrator,
+            $coSecretary,
+        );
         $this->assertSame($coAdministrator->id, $coDelegation->authorized_by);
 
         $otherCareer = $this->career('Electrónica', 'ELT');
@@ -167,6 +181,10 @@ class TemporaryDelegationTest extends TestCase
         );
         $this->assertValidationError(
             fn () => $this->createDelegation($administrator, startsAt: $now->subDays(2), endsAt: $now->subDay()),
+            'starts_at',
+        );
+        $this->assertValidationError(
+            fn () => $this->createDelegation($administrator, startsAt: $now->addHours(2), endsAt: $now->addHour()),
             'ends_at',
         );
         $this->assertValidationError(
@@ -311,7 +329,11 @@ class TemporaryDelegationTest extends TestCase
         $otherCareer = $this->career('Ambiental', 'AMB');
         $foreignCreator = $this->user(RoleName::SECRETARY, $otherCareer);
         $foreignRestricted = $this->document($foreignCreator, $otherCareer, 'Documento restringido ajeno');
-        $this->createDelegation($administrator, permissions: [PermissionName::DOCUMENTS_VIEW]);
+        $delegation = $this->createDelegation($administrator, permissions: [PermissionName::USERS_VIEW]);
+        $delegation->permissions()->attach(
+            Permission::query()->where('name', PermissionName::DOCUMENTS_VIEW->value)->sole()->id,
+            ['created_at' => now()],
+        );
 
         $this->actingAs($this->secretary)->get(route('documents.show', $ownRestricted))
             ->assertOk()->assertSee($ownRestricted->subject);
@@ -349,8 +371,9 @@ class TemporaryDelegationTest extends TestCase
             'status' => DocumentRecipientStatus::SENT,
             'lock_version' => 1,
         ]);
-        $delegation = $this->createDelegation($administrator, permissions: [PermissionName::DOCUMENTS_VIEW]);
+        $delegation = $this->createDelegation($administrator, permissions: [PermissionName::USERS_VIEW]);
         $delegation->permissions()->attach(Permission::query()->whereIn('name', [
+            PermissionName::DOCUMENTS_VIEW->value,
             PermissionName::DOCUMENTS_RECEIVE->value,
             PermissionName::DOCUMENTS_REVIEW->value,
             PermissionName::DOCUMENTS_APPROVE->value,
@@ -412,7 +435,7 @@ class TemporaryDelegationTest extends TestCase
         $career ??= $this->career;
         $head ??= $this->head;
         $delegate ??= $this->secretary;
-        $startsAt ??= CarbonImmutable::now()->subHour();
+        $startsAt ??= CarbonImmutable::now();
         $endsAt ??= CarbonImmutable::now()->addDay();
 
         return [

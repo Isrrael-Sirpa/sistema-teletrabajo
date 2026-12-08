@@ -297,7 +297,7 @@ class DocumentDraftManagementTest extends TestCase
 
         $this->actingAs($administrator)->get(route('documents.index'))
             ->assertOk()
-            ->assertViewHas('documents', fn (LengthAwarePaginator $documents): bool => $documents->perPage() === 15 && $documents->count() === 15);
+            ->assertViewHas('entries', fn (LengthAwarePaginator $entries): bool => $entries->perPage() === 15 && $entries->count() === 15);
 
         $this->assertTrue(Route::has('documents.send'));
     }
@@ -306,7 +306,7 @@ class DocumentDraftManagementTest extends TestCase
     private function validData(string $subject = 'Solicitud institucional'): array
     {
         return [
-            'document_type_id' => DocumentType::query()->where('code', 'solicitud')->sole()->id,
+            'document_type_id' => DocumentType::query()->where('code', 'correspondencia')->sole()->id,
             'subject' => $subject,
             'description' => "Descripción del borrador.\nSegunda línea.",
             'priority' => DocumentPriority::NORMAL->value,

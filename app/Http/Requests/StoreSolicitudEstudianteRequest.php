@@ -56,7 +56,7 @@ class StoreSolicitudEstudianteRequest extends FormRequest
             'ci_numero.regex' => 'La cédula debe tener entre 5 y 15 dígitos y contener solo números.',
             'ci_complemento.regex' => 'El complemento solo puede contener letras y números.',
             'ru.required' => 'Ingrese su Registro Universitario.',
-            'ru.regex' => 'El RU debe contener solo números.',
+            'ru.regex' => 'El RU debe tener entre 4 y 20 números.',
             'celular.required' => 'Ingrese su número de celular.',
             'celular.regex' => 'El celular debe tener 8 dígitos y comenzar con 6 o 7.',
             'unidad_destino.required' => 'Seleccione la unidad de destino.',

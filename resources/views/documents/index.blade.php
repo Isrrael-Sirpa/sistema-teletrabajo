@@ -1,4 +1,4 @@
-﻿<x-layouts.authenticated title="Documentos">
+<x-layouts.authenticated title="Documentos">
     <header class="ft-page-header">
         <h1 class="ft-page-title">Documentos</h1>
         @can('create', App\Models\Document::class)

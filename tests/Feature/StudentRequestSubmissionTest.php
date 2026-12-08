@@ -380,4 +380,22 @@ class StudentRequestSubmissionTest extends TestCase
         ])->assertRedirect(route('student-requests.create'))
             ->assertSessionHasErrors('codigo_otp');
     }
+
+    public function test_public_student_request_routes_have_throttle_and_aligned_client_validation(): void
+    {
+        foreach ([
+            'student-requests.code' => 'throttle:5,1',
+            'student-requests.verify-code' => 'throttle:10,1',
+            'student-requests.store' => 'throttle:10,1',
+        ] as $routeName => $expectedMiddleware) {
+            $route = app('router')->getRoutes()->getByName($routeName);
+            $this->assertNotNull($route, $routeName);
+            $this->assertContains($expectedMiddleware, $route->gatherMiddleware());
+        }
+
+        $this->get(route('student-requests.create'))
+            ->assertOk()
+            ->assertSee("['celular', /^[67]\\d{7}$/, 'El celular debe tener 8 dígitos y comenzar con 6 o 7.'", false)
+            ->assertSee("['ru', /^\\d{4,20}$/, 'El RU debe tener entre 4 y 20 números.'", false);
+    }
 }

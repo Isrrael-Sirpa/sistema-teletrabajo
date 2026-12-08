@@ -158,9 +158,9 @@
             email.addEventListener('blur', () => { emailTouched = true; validateEmail(); });
 
             [
-                ['ci_numero', /^\d{5,15}$/, 'El CI debe tener minimo 5 numeros', 'ci-numero-live-error'],
-                ['ru', /^\d{4,20}$/, 'El RU debe ser minimo 7 numeros.', 'ru-live-error'],
-                ['celular', /^[567]\d{7}$/, 'El celular debe tener 8 dígitos', 'celular-live-error'],
+                ['ci_numero', /^\d{5,15}$/, 'El CI debe tener entre 5 y 15 números.', 'ci-numero-live-error'],
+                ['ru', /^\d{4,20}$/, 'El RU debe tener entre 4 y 20 números.', 'ru-live-error'],
+                ['celular', /^[67]\d{7}$/, 'El celular debe tener 8 dígitos y comenzar con 6 o 7.', 'celular-live-error'],
             ].forEach(([id, pattern, lengthMessage, errorId]) => {
                 const field = document.getElementById(id);
                 const error = document.getElementById(errorId);

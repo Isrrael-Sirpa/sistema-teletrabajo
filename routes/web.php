@@ -29,9 +29,15 @@ Route::middleware('guest')->group(function (): void {
 });
 
 Route::get('/solicitudes-estudiantes', [SolicitudEstudianteController::class, 'create'])->name('student-requests.create');
-Route::post('/solicitudes-estudiantes/codigo', [SolicitudEstudianteController::class, 'sendCode'])->name('student-requests.code');
-Route::post('/solicitudes-estudiantes/codigo/confirmar', [SolicitudEstudianteController::class, 'verifyCode'])->name('student-requests.verify-code');
-Route::post('/solicitudes-estudiantes', [SolicitudEstudianteController::class, 'store'])->name('student-requests.store');
+Route::post('/solicitudes-estudiantes/codigo', [SolicitudEstudianteController::class, 'sendCode'])
+    ->middleware('throttle:5,1')
+    ->name('student-requests.code');
+Route::post('/solicitudes-estudiantes/codigo/confirmar', [SolicitudEstudianteController::class, 'verifyCode'])
+    ->middleware('throttle:10,1')
+    ->name('student-requests.verify-code');
+Route::post('/solicitudes-estudiantes', [SolicitudEstudianteController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->name('student-requests.store');
 
 Route::middleware(['auth', 'active.user', 'valid.role'])->group(function (): void {
     Route::get('/panel', DashboardController::class)->name('dashboard');

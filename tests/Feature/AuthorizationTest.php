@@ -63,8 +63,13 @@ class AuthorizationTest extends TestCase
     {
         $this->assertRoleHasExactly(
             RoleName::CO_ADMINISTRATOR,
-            array_column(PermissionName::cases(), 'value'),
+            RbacCatalog::rolePermissions()[RoleName::CO_ADMINISTRATOR->value],
         );
+
+        $role = Role::findByName(RoleName::CO_ADMINISTRATOR->value);
+        $this->assertFalse($role->hasPermissionTo(PermissionName::ROLES_MANAGE->value));
+        $this->assertFalse($role->hasPermissionTo(PermissionName::AUDIT_VIEW->value));
+        $this->assertFalse($role->hasPermissionTo(PermissionName::UNITS_CREATE->value));
     }
 
     public function test_career_head_receives_only_its_configured_permissions(): void
@@ -111,6 +116,7 @@ class AuthorizationTest extends TestCase
     public function test_extra_only_has_explicit_document_access_and_assigned_activity_permissions(): void
     {
         $this->assertRoleHasExactly(RoleName::EXTRA, [
+            PermissionName::UNITS_VIEW->value,
             PermissionName::DOCUMENTS_VIEW->value,
             PermissionName::DOCUMENTS_DOWNLOAD->value,
             PermissionName::ACTIVITIES_VIEW->value,

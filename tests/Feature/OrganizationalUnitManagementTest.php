@@ -76,18 +76,33 @@ class OrganizationalUnitManagementTest extends TestCase
             ->assertSee('Facultad de Tecnología')
             ->assertSee('Kardex de la Facultad de Tecnología');
 
-        $this->actingAs($coAdministrator)
+        $this->actingAs($administrator)
             ->get(route('units.create'))
             ->assertOk()
             ->assertSee('Agregar unidad');
+
+        $this->actingAs($coAdministrator)
+            ->get(route('units.index'))
+            ->assertOk()
+            ->assertSee('Carreras y unidades');
     }
 
     public function test_a_user_without_unit_permissions_receives_forbidden(): void
     {
         $extra = $this->userWithRole(RoleName::EXTRA);
+        $coAdministrator = $this->userWithRole(RoleName::CO_ADMINISTRATOR);
+        $career = $this->createCareer('Restringida', 'RES');
 
         $this->actingAs($extra)
-            ->get(route('units.index'))
+            ->get(route('units.create'))
+            ->assertForbidden();
+
+        $this->actingAs($extra)
+            ->get(route('units.edit', $career))
+            ->assertForbidden();
+
+        $this->actingAs($coAdministrator)
+            ->get(route('units.create'))
             ->assertForbidden();
     }
 
@@ -128,7 +143,7 @@ class OrganizationalUnitManagementTest extends TestCase
         $this->actingAs($administrator)
             ->get(route('units.edit', $career))
             ->assertOk()
-            ->assertSee('Editar carrera')
+            ->assertSee('Editar unidad')
             ->assertSee(route('units.update', $career), escape: false);
     }
 

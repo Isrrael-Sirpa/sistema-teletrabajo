@@ -84,7 +84,7 @@ Todas las tablas de dominio institucional han sido configuradas y migradas en **
 - Sesiones almacenadas en MySQL mediante `SESSION_DRIVER=database` (tabla `sesiones`)
 - Solo los usuarios con estado `active` pueden autenticarse
 
-La recuperación de contraseña conserva la estructura oficial de Laravel, pero el envío de correo institucional todavía no está habilitado. Consulte [la documentación de la Fase 3](docs/FASE_3_AUTENTICACION.md).
+La recuperación de contraseña conserva la estructura oficial de Laravel, pero el envío de correo institucional todavía no está habilitado.
 
 ### Primera cuenta Administrador
 
@@ -100,13 +100,11 @@ El comando solicita nombre completo, correo y confirmación de contraseña. La c
 
 El proyecto utiliza `spatie/laravel-permission` con seis roles institucionales y permisos atómicos verificables mediante Gate o middleware. Los nombres internos se resuelven por slug, nunca por identificadores numéricos. El ámbito por unidad se aplicará en Policies posteriores.
 
-Consulte [la documentación de la Fase 4](docs/FASE_4_ROLES_PERMISOS.md) y [la matriz exacta](docs/seguridad/MATRIZ_PERMISOS.md).
+Consulte [la matriz de permisos](docs/seguridad/MATRIZ_PERMISOS.md).
 
 ## Estructura organizacional
 
 La Facultad de Tecnología, su Kardex y las nueve carreras confirmadas se crean mediante `InstitutionalStructureSeeder`, incluido en `DatabaseSeeder`. Sus nombres y siglas iniciales se encuentran en `config/institutional_careers.php`; ejecutar el seeder de nuevo no duplica carreras ni sobrescribe una sigla o un estado modificados posteriormente por el Administrador. Las carreras se administran desde `/administracion/unidades`, donde la sigla puede editarse; el cambio solo afecta códigos de documentos enviados después. Los códigos históricos almacenados en `documents.code` no se recalculan.
-
-Consulte [la documentación de la Fase 5](docs/FASE_5_CARRERAS_KARDEX.md).
 
 ## Gestión de usuarios
 
@@ -120,21 +118,15 @@ php artisan app:create-demo-uat-users --generate-password
 
 La primera ejecución genera una contraseña aleatoria que se guarda únicamente como `DEMO_USER_INITIAL_PASSWORD` en el `.env` local ignorado por Git. El comando no la imprime; puede consultarse directamente en ese archivo privado si se necesita iniciar sesión con las cuentas de demostración. También puede establecerse esa variable localmente antes de ejecutar el comando sin la opción. Se aplica la política institucional de contraseñas. El comando rechaza producción, utiliza correos `@example.test`, es idempotente y no forma parte de `DatabaseSeeder`. No incluya el `.env` en el repositorio ni use estas cuentas en producción.
 
-Consulte [la documentación de la Fase 6](docs/FASE_6_GESTION_USUARIOS.md).
-
 ## Tipos documentales
 
 El catálogo se administra desde `/administracion/tipos-documentales`. Los tipos pueden crearse, editarse, activarse y desactivarse sin eliminación física. El seeder institucional carga los 12 tipos iniciales sin sobrescribir personalizaciones y solo los tipos activos pueden seleccionarse al crear documentos.
-
-Consulte [la documentación de la Fase 7](docs/FASE_7_TIPOS_DOCUMENTOS.md).
 
 ## Borradores documentales
 
 La bandeja inicial está disponible en `/documentos`. Los usuarios autorizados pueden crear, consultar, retomar y editar borradores sin consumir código oficial. La unidad de origen se deriva de la carrera para Jefe y Secretaria; los usuarios globales seleccionan una unidad institucional activa.
 
 La edición utiliza `lock_version` para impedir sobrescrituras silenciosas entre pestañas. Solo el creador puede descartar lógicamente su propio borrador nunca enviado y sin información dependiente; la fila y su trazabilidad permanecen preservadas y dejan de aparecer en rutas o listados normales. El envío oficial y las decisiones están disponibles cuando el borrador posee al menos un destinatario preparado.
-
-Consulte [la documentación de la Fase 8](docs/FASE_8_GESTION_DOCUMENTAL_BASICA.md).
 
 ## Destinatarios preparados
 
@@ -144,15 +136,11 @@ Los destinatarios permanecen en estado interno `prepared`: agregarlos no envía 
 
 Retirar un destinatario preparado utiliza eliminación lógica. Si se agrega nuevamente el mismo destino, el servicio restaura la fila existente y conserva su identificador histórico; no existe una acción pública de restauración.
 
-Consulte [la documentación de la Fase 9](docs/FASE_9_DESTINATARIOS.md).
-
 ## Archivos adjuntos privados
 
 En el detalle de un borrador se pueden adjuntar varios PDF, documentos Office, imágenes o ZIP. Cada archivo admite hasta 20 MB y el lote inicial permite 10 archivos, ambos límites configurables. Los archivos se guardan con nombres UUID en el disco privado `documents`; se registra nombre original, MIME detectado por el servidor, tamaño, SHA-256, autor y versión inicial.
 
 No existe acceso desde `public/storage`. Toda descarga pasa por autenticación, permiso y Policy sobre el documento. Los archivos pueden retirarse únicamente mientras el documento sigue en borrador y la operación comparte `lock_version` con la edición y los destinatarios.
-
-Consulte [la documentación de la Fase 10](docs/FASE_10_ARCHIVOS_ADJUNTOS.md).
 
 ## Flujo documental oficial
 
@@ -160,23 +148,17 @@ El envío asigna de forma atómica un código como `FTEC-SIS-2026-000001`, regis
 
 La recepción es explícita. Después, cada destino formal puede entrar en revisión y terminar aprobado, devuelto o rechazado según RBAC, Policy y participación real. Las copias informativas pueden recibirse, pero no deciden ni bloquean la aprobación general. `lock_version` protege documento y destinatario frente a decisiones simultáneas.
 
-Consulte [la documentación de la Fase 11](docs/FASE_11_ESTADOS_FLUJO_DOCUMENTAL.md).
-
 ## Historial documental
 
 El detalle del documento presenta una línea de tiempo inmutable con los cambios relevantes del borrador y del ciclo oficial. Cada evento conserva actor, fecha y hora exacta, destinatario relacionado, transición, motivo y metadatos administrativos seguros. La vista utiliza el huso horario `America/La_Paz`, muestra primero lo más reciente y pagina 15 eventos por vez.
 
 Los eventos se escriben dentro de la misma transacción que la acción principal. No existen rutas para modificarlos o eliminarlos, y el historial hereda íntegramente la autorización del documento. Esta responsabilidad permanece separada de `audit_logs`.
 
-Consulte [la documentación de la Fase 12](docs/FASE_12_HISTORIAL_DOCUMENTAL.md).
-
 ## Versionado y corrección
 
 Un documento formalmente devuelto puede recibir una versión nueva sin modificar archivos, hashes, decisiones ni eventos anteriores. El usuario autorizado del origen primero prepara el conjunto documental corregido y, después de revisarlo, envía la corrección mediante una acción separada.
 
 Solo los destinatarios formales que devolvieron el documento regresan a `sent`. Los destinatarios aprobados y las copias informativas conservan su estado. El código oficial y el correlativo no cambian, y todas las versiones continúan disponibles mediante descarga privada autorizada.
-
-Consulte [la documentación de la Fase 13](docs/FASE_13_VERSIONADO_CORRECCION.md).
 
 ## Notificaciones internas
 
@@ -185,8 +167,6 @@ El centro de notificaciones está disponible en `/notificaciones` para toda cuen
 El envío, la recepción, el inicio de revisión, las decisiones y las correcciones generan avisos en la tabla oficial `notifications` únicamente después de confirmar la transacción principal. Los destinos por unidad notifican a Jefe y Secretaria activos; los destinos personales notifican a la persona indicada y la resolución elimina duplicados. Extra y usuarios inactivos no reciben avisos documentales ordinarios.
 
 Los documentos restringidos usan texto genérico y no guardan asunto, motivo ni código en el aviso. Por ahora el único canal es `database`; no se envía correo real.
-
-Consulte [la documentación de la Fase 14](docs/FASE_14_NOTIFICACIONES_INTERNAS.md).
 
 ## Fechas límite y recordatorios
 
@@ -210,23 +190,17 @@ En producción, el ejecutor de Laravel debe invocarse cada minuto. Ejemplo de cr
 
 En Windows, configure el Programador de tareas para ejecutar `php artisan schedule:run` cada minuto desde el directorio del proyecto. Un servicio `systemd` también puede mantener `php artisan schedule:work` cuando se adopte ese modelo de despliegue.
 
-Consulte [la documentación de la Fase 15](docs/FASE_15_FECHAS_LIMITE_RECORDATORIOS.md).
-
 ## Dashboard operativo
 
 Después de iniciar sesión, `/panel` muestra trabajo real y accesos rápidos según el rol. Administrador y Co-administrador obtienen el resumen institucional; Jefe y Secretaria ven recepción, revisión, decisiones, correcciones y vencimientos de su ámbito; Auxiliar recibe únicamente tareas de colaboración; Extra solo ve documentos con una concesión explícita vigente.
 
 Cada tarjeta abre el listado con un filtro equivalente. La lista “Necesitan su atención” se limita a cinco elementos y prioriza vencidos, urgentes, próximos a vencer, importantes y normales. Los asuntos restringidos se ocultan en el resumen global. El panel no usa caché, no carga colecciones completas y no sustituye la autorización de `DocumentPolicy`.
 
-Consulte [la documentación de la Fase 16](docs/FASE_16_DASHBOARD_OPERATIVO.md).
-
 ## Accesos explícitos
 
 Los usuarios autorizados pueden conceder a un Extra acceso `Ver` o `Ver y descargar` sobre un documento específico desde su detalle. Jefe y Secretaria quedan limitados a su ámbito; Administrador y Co-administrador conservan alcance global. La fecha de vencimiento es opcional y se evalúa automáticamente.
 
 Los cambios de nivel y revocaciones crean ciclos históricos trazables: no se eliminan ni sobrescriben concesiones anteriores. Un acceso explícito nunca convierte a Extra en destinatario ni habilita recepción, revisión o decisiones. Toda descarga continúa pasando por almacenamiento privado y `DocumentPolicy`.
-
-Consulte [la documentación de la Fase 17](docs/FASE_17_ACCESOS_EXPLICITOS.md).
 
 ## Auditoría transversal
 
@@ -236,23 +210,17 @@ Los registros son append-only, conservan actor, recurso, fecha, IP, agente y cam
 
 El listado permite filtrar por fechas, actor, acción, recurso y resultado, y pagina 25 filas por defecto mediante `AUDIT_LOGS_PER_PAGE`. Solo existen rutas de lectura.
 
-Consulte [la documentación de la Fase 18](docs/FASE_18_AUDITORIA_TRANSVERSAL.md).
-
 ## Delegaciones temporales de Jefatura
 
 El módulo `/administracion/delegaciones` permite a Administrador, Co-administrador y al Jefe titular de una carrera autorizar temporalmente a una Secretaria activa de esa misma carrera. Cada delegación tiene inicio inclusivo, fin exclusivo, motivo y un subconjunto explícito de capacidades de Jefatura. La Secretaria conserva su rol y sus permisos permanentes; la autorización temporal se consulta en cada petición y nunca se copia a las tablas de asignación de Spatie.
 
 La vigencia se deriva de las fechas y de `revoked_at`, sin Scheduler ni cambio de sesión. Una revocación exige motivo, conserva la fila y sus capacidades históricas y surte efecto en la siguiente autorización. La creación bloquea transaccionalmente la fila de la carrera antes de comprobar solapamientos, por lo que dos altas concurrentes no pueden dejar dos Jefaturas temporales para el mismo instante.
 
-Consulte [la documentación de la Fase 19](docs/FASE_19_DELEGACIONES_TEMPORALES.md).
-
 ## Búsqueda avanzada documental
 
 La bandeja `/documentos` incorpora búsqueda por código, asunto o descripción y filtros combinables por tipo, unidades, destinatario personal, estados, prioridad, clasificación, creador, remitente, fechas, vencimiento, corrección pendiente y versión mínima. Los filtros se conservan al paginar, el orden está limitado a campos permitidos y la cantidad por página se configura con `DOCUMENT_SEARCH_PER_PAGE`.
 
 Toda consulta comienza en el mismo ámbito `Document::visibleTo()` utilizado por las rutas documentales. Por ello, los resultados, sus totales y las opciones disponibles respetan rol, carrera, participación formal, concesiones explícitas y delegaciones temporales vigentes. Los documentos descartados y los destinatarios retirados permanecen fuera del flujo normal.
-
-Consulte [la documentación de la Fase 20](docs/FASE_20_BUSQUEDA_AVANZADA.md).
 
 ## Reportes y exportaciones
 
@@ -262,15 +230,11 @@ Administrador y Co-administrador poseen alcance global; Jefe, Secretaria y Auxil
 
 La exportación CSV conserva los filtros activos, utiliza una lista explícita de campos, UTF-8 y mitigación de fórmulas. No deja archivos permanentes, se audita sin copiar asuntos ni contenido y rechaza conjuntos mayores que `REPORT_EXPORT_MAX_ROWS`. XLSX y PDF quedan pendientes de una evaluación y autorización expresa de dependencia.
 
-Consulte [la documentación de la Fase 21](docs/FASE_21_REPORTES_EXPORTACIONES.md).
-
 ## Anulación documental
 
 Administrador y Co-administrador pueden dejar sin efecto un documento oficial desde su detalle, indicando un motivo obligatorio. La operación es irreversible y transaccional: registra actor y fecha, incrementa el control de versión, crea historial `document_annulled`, genera auditoría segura y notifica internamente a participantes activos.
 
 Anular no borra ni usa `deleted_at`. Se conservan código, destinatarios y sus estados, archivos, versiones, eventos, grants y notificaciones previas. El expediente queda visible y descargable para quienes mantengan autorización, pero ya no puede recibirse, revisarse, decidirse, corregirse ni reenviarse, y desaparece de pendientes y vencimientos. Los documentos restringidos mantienen mensajes genéricos.
-
-Consulte [la documentación de la Fase 22](docs/FASE_22_ANULACION_DOCUMENTAL.md).
 
 ## Instalación local
 
@@ -343,32 +307,11 @@ composer audit
 
 ## Documentación técnica
 
-- [Análisis arquitectónico](docs/arquitectura/FASE_0_ANALISIS_ARQUITECTONICO.md)
 - [Modelo de datos](docs/arquitectura/MODELO_DATOS.md)
 - [Flujo documental](docs/arquitectura/FLUJO_DOCUMENTAL.md)
 - [Matriz de permisos](docs/seguridad/MATRIZ_PERMISOS.md)
+- [Guía técnica de operación MySQL](docs/GUIA_TECNICA_OPERACION_MYSQL.md)
 - [Plan de implementación](docs/PLAN_IMPLEMENTACION.md)
-- [Fase 2: base de datos](docs/FASE_2_BASE_DE_DATOS.md)
-- [Fase 6: gestión de usuarios](docs/FASE_6_GESTION_USUARIOS.md)
-- [Fase 7: tipos de documentos](docs/FASE_7_TIPOS_DOCUMENTOS.md)
-- [Fase 8: gestión documental básica](docs/FASE_8_GESTION_DOCUMENTAL_BASICA.md)
-- [Fase 9: destinatarios](docs/FASE_9_DESTINATARIOS.md)
-- [Fase 10: archivos adjuntos](docs/FASE_10_ARCHIVOS_ADJUNTOS.md)
-- [Fase 11: estados y flujo documental](docs/FASE_11_ESTADOS_FLUJO_DOCUMENTAL.md)
-- [Fase 12: historial documental](docs/FASE_12_HISTORIAL_DOCUMENTAL.md)
-- [Fase 13: versionado y corrección](docs/FASE_13_VERSIONADO_CORRECCION.md)
-- [Fase 14: notificaciones internas](docs/FASE_14_NOTIFICACIONES_INTERNAS.md)
-- [Fase 15: fechas límite y recordatorios](docs/FASE_15_FECHAS_LIMITE_RECORDATORIOS.md)
-- [Fase 16: dashboard operativo](docs/FASE_16_DASHBOARD_OPERATIVO.md)
-- [Fase 17: accesos explícitos](docs/FASE_17_ACCESOS_EXPLICITOS.md)
-- [Fase 18: auditoría transversal](docs/FASE_18_AUDITORIA_TRANSVERSAL.md)
-- [Fase 19: delegaciones temporales](docs/FASE_19_DELEGACIONES_TEMPORALES.md)
-- [Fase 20: búsqueda avanzada](docs/FASE_20_BUSQUEDA_AVANZADA.md)
-- [Fase 21: reportes y exportaciones](docs/FASE_21_REPORTES_EXPORTACIONES.md)
-- [Fase 22: anulación documental](docs/FASE_22_ANULACION_DOCUMENTAL.md)
-- [Fase 23: producción y seguridad](docs/FASE_23_PRODUCCION_SEGURIDAD.md)
-- [Fase 24: cierre técnico](docs/FASE_24_CIERRE_TECNICO.md)
-- [Fase 25: actividades de la unidad](docs/FASE_25_ACTIVIDADES_UNIDAD.md)
 - [Rediseño visual y experiencia de usuario](docs/REDISENO_VISUAL.md)
 - [Iteración de producto institucional: UX y validación](docs/PRODUCTO_INSTITUCIONAL_UX.md)
 - [Autoridad formal y visor privado de archivos](docs/AUTORIDAD_Y_VISOR_PRIVADO.md)

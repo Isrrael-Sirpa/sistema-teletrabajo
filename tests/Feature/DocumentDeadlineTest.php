@@ -136,13 +136,13 @@ class DocumentDeadlineTest extends TestCase
 
         $result = app(DocumentDeadlineReminderService::class)->process($this->now);
 
-        $this->assertSame(['evaluated' => 1, 'generated' => 1, 'omitted' => 0], $result);
+        $this->assertSame(['evaluated' => 1, 'generated' => 2, 'omitted' => 0], $result);
         $this->assertSame(1, $head->notifications()->count());
-        $this->assertSame(0, $secretary->notifications()->count());
+        $this->assertSame(1, $secretary->notifications()->count());
         $this->assertSame(0, $inactive->notifications()->count());
         $this->assertSame(0, $extra->notifications()->count());
         $this->assertSame(0, $originCreator->notifications()->count());
-        $this->assertDatabaseCount('notificaciones', 1);
+        $this->assertDatabaseCount('notificaciones', 2);
         $this->assertSame('due_soon', $head->notifications()->sole()->data['deadline_milestone']);
     }
 

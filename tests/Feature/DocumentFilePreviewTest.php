@@ -56,6 +56,7 @@ class DocumentFilePreviewTest extends TestCase
         $workflow = app(DocumentWorkflowService::class);
         $workflow->send($creator, $document, 0);
         $workflow->transition($head, $document, $recipient, DocumentTransition::RECEIVE, 1, 1);
+        $workflow->transition($head, $document, $recipient, DocumentTransition::START_REVIEW, 2, 2);
 
         foreach ([$secretary, $assistant] as $reviewer) {
             $this->actingAs($reviewer)->get($this->inlineUrl($document, $file))->assertForbidden();
@@ -85,7 +86,7 @@ class DocumentFilePreviewTest extends TestCase
         $this->actingAs($outsider)->get($this->inlineUrl($document, $file))
             ->assertForbidden()->assertHeader('X-Frame-Options', 'DENY');
         $this->assertSame($before, $document->fresh()->getAttributes());
-        $this->assertSame('received', $recipient->fresh()->status->value);
+        $this->assertSame('in_review', $recipient->fresh()->status->value);
         $this->assertSame($eventCount, $document->events()->count());
         $this->assertSame(3, AuditLog::query()->where('action', AuditAction::FILE_DOWNLOADED->value)->count());
         $this->assertStringNotContainsString($file->path, AuditLog::query()->get()->toJson());
@@ -222,7 +223,7 @@ class DocumentFilePreviewTest extends TestCase
     private function draft(User $creator, OrganizationalUnit $origin): Document
     {
         return Document::query()->create([
-            'document_type_id' => DocumentType::query()->where('is_active', true)->firstOrFail()->id,
+            'document_type_id' => DocumentType::query()->where('code', 'correspondencia')->sole()->id,
             'origin_unit_id' => $origin->id, 'created_by' => $creator->id,
             'subject' => 'Prueba de visor privado', 'general_status' => DocumentStatus::DRAFT,
             'priority' => DocumentPriority::NORMAL, 'confidentiality' => DocumentConfidentiality::NORMAL,

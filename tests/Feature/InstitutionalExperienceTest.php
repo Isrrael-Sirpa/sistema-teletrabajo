@@ -109,10 +109,10 @@ class InstitutionalExperienceTest extends TestCase
     public function test_login_password_is_hidden_and_never_repopulated(): void
     {
         $response = $this->withSession(['_old_input' => ['password' => 'DO-NOT-RENDER']])->get(route('login'));
-        $response->assertOk()->assertSee('data-password-toggle', false)->assertDontSee('DO-NOT-RENDER');
+        $response->assertOk()->assertSee('aria-controls="password"', false)->assertDontSee('DO-NOT-RENDER');
         $xpath = $this->xpath($response->getContent());
         $this->assertSame(1, $xpath->query('//input[@id="password" and @type="password" and not(@value)]')->length);
-        $this->assertSame(1, $xpath->query('//button[@data-password-toggle and @hidden and @aria-controls="password"]')->length);
+        $this->assertSame(1, $xpath->query('//button[@type="button" and @aria-controls="password" and @aria-pressed="false"]')->length);
     }
 
     private function xpath(string $html): DOMXPath

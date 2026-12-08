@@ -65,7 +65,7 @@ class InitialAdministratorCommandTest extends TestCase
             ->expectsQuestion('Correo electrónico', 'admin@example.test')
             ->expectsQuestion('Contraseña', 'debil')
             ->expectsQuestion('Confirme la contraseña', 'debil')
-            ->expectsOutputToContain('al menos 12 caracteres')
+            ->expectsOutputToContain('al menos 8 caracteres')
             ->assertExitCode(Command::FAILURE);
 
         $this->assertDatabaseCount('usuarios', 0);

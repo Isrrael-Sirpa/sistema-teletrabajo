@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Enums\RoleName;
 use App\Models\User;
+use Database\Seeders\AuthorizationSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
@@ -11,6 +13,13 @@ use Tests\TestCase;
 class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->seed(AuthorizationSeeder::class);
+    }
 
     public function test_login_is_the_public_home_page_and_contains_csrf_protection(): void
     {
@@ -28,6 +37,7 @@ class AuthenticationTest extends TestCase
             'password' => 'contraseña-segura',
             'last_login_at' => null,
         ]);
+        $user->assignRole(RoleName::SECRETARY->value);
 
         $response = $this->post(route('login.store'), [
             'email' => $user->email,
@@ -132,6 +142,7 @@ class AuthenticationTest extends TestCase
         $user = User::factory()->create([
             'password' => 'contraseña-segura',
         ]);
+        $user->assignRole(RoleName::SECRETARY->value);
 
         $this->withSession(['pre_authentication' => true]);
         $previousSessionId = session()->getId();

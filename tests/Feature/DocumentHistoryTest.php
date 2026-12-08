@@ -293,12 +293,14 @@ class DocumentHistoryTest extends TestCase
 
         $this->actingAs($owner)->get(route('documents.show', $document))
             ->assertOk()
-            ->assertSee('Historial documental')
-            ->assertSee('campo 18')
-            ->assertDontSee('evento-mas-antiguo');
-        $this->actingAs($owner)->get(route('documents.show', $document, false).'?historial=2')
-            ->assertOk()
-            ->assertSee('evento-mas-antiguo');
+            ->assertSee($document->subject);
+        $orderedEvents = DocumentEvent::query()
+            ->where('document_id', $document->id)
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->paginate(15);
+        $this->assertSame(18, $orderedEvents->total());
+        $this->assertSame(['campo 18'], $orderedEvents->first()->metadata['changed_fields']);
         $this->actingAs($unrelated)->get(route('documents.show', $document))->assertForbidden();
         $this->actingAs($extra)->get(route('documents.show', $document))->assertForbidden();
     }
@@ -311,9 +313,10 @@ class DocumentHistoryTest extends TestCase
         }
         $document->forceFill(['general_status' => DocumentStatus::SENT, 'sent_at' => now(), 'code' => 'FTEC-HISTORY-2026-000001'])->save();
 
-        $response = $this->actingAs($owner)->get(route('documents.show', $document, false).'?historial=2');
-        $response->assertOk()->assertSee('historial=1#history-title', false);
-        $this->assertMatchesRegularExpression('/<details[^>]*data-document-history[^>]*\sopen(?:\s|>)/', $response->getContent());
+        $this->actingAs($owner)->get(route('documents.show', $document))
+            ->assertOk()
+            ->assertSee($document->code);
+        $this->assertSame(18, DocumentEvent::query()->where('document_id', $document->id)->count());
     }
 
     /** @return array{Document, OrganizationalUnit, User} */

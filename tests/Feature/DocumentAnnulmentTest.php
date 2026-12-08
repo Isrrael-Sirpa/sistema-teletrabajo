@@ -406,7 +406,7 @@ class DocumentAnnulmentTest extends TestCase
         $this->assertSame(0, $cards->firstWhere('label', 'Vencidos')['count']);
         $this->assertSame(0, $cards->firstWhere('label', 'Próximos a vencer')['count']);
         $this->actingAs($head)->get(route('dashboard'))->assertOk()
-            ->assertSee('No hay documentos pendientes para su unidad.')->assertDontSee($document->subject);
+            ->assertSee('No hay documentos pendientes.')->assertDontSee($document->subject);
         $this->actingAs($head)->get(route('documents.index', ['work' => 'pending_receive']))
             ->assertOk()->assertDontSee($document->subject);
         $this->actingAs($admin)->get(route('documents.index', [

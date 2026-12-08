@@ -60,6 +60,7 @@ class AuditLogTest extends TestCase
             'email' => 'activo@example.test',
             'password' => 'Clave-Segura-123!',
         ]);
+        $active->assignRole(RoleName::SECRETARY->value);
         $inactive = User::factory()->inactive()->create([
             'email' => 'inactivo@example.test',
             'password' => 'Clave-Segura-123!',
@@ -149,11 +150,14 @@ class AuditLogTest extends TestCase
     {
         $units = app(OrganizationalUnitService::class);
         $unit = $units->createCareer($this->admin, [
+            'type' => 'career',
+            'parent_id' => $this->career->parent_id,
             'name' => 'Carrera Registrada',
             'acronym' => 'CRG',
             'description' => 'Inicial',
         ]);
         $units->updateCareer($this->admin, $unit, [
+            'parent_id' => $this->career->parent_id,
             'name' => 'Carrera Editada',
             'acronym' => 'CRE',
             'description' => 'Actualizada',
@@ -184,7 +188,7 @@ class AuditLogTest extends TestCase
     public function test_official_send_is_audited_but_ordinary_workflow_transitions_are_not_duplicated(): void
     {
         $secretary = $this->user(RoleName::SECRETARY, $this->career);
-        $document = $this->document($secretary, DocumentConfidentiality::NORMAL);
+        $document = $this->document($secretary, DocumentConfidentiality::NORMAL, typeCode: 'correspondencia');
         DocumentRecipient::query()->create([
             'document_id' => $document->id,
             'unit_id' => $this->career->id,
@@ -271,7 +275,7 @@ class AuditLogTest extends TestCase
     public function test_only_administrator_and_co_administrator_can_view_audit_module(): void
     {
         $this->actingAs($this->admin)->get(route('audit.index'))->assertOk();
-        $this->actingAs($this->user(RoleName::CO_ADMINISTRATOR))->get(route('audit.index'))->assertOk();
+        $this->actingAs($this->user(RoleName::CO_ADMINISTRATOR, $this->career))->get(route('audit.index'))->assertForbidden();
 
         foreach ([RoleName::CAREER_HEAD, RoleName::SECRETARY, RoleName::SECRETARY_ASSISTANT, RoleName::EXTRA] as $role) {
             $this->actingAs($this->user($role, $this->career))->get(route('audit.index'))->assertForbidden();
@@ -365,9 +369,14 @@ class AuditLogTest extends TestCase
         User $creator,
         DocumentConfidentiality $confidentiality,
         string $subject = 'Documento auditable',
+        ?string $typeCode = null,
     ): Document {
+        $type = $typeCode !== null
+            ? DocumentType::query()->where('code', $typeCode)->firstOrFail()
+            : DocumentType::query()->where('is_active', true)->firstOrFail();
+
         return Document::query()->create([
-            'document_type_id' => DocumentType::query()->where('is_active', true)->firstOrFail()->id,
+            'document_type_id' => $type->id,
             'origin_unit_id' => $this->career->id,
             'created_by' => $creator->id,
             'subject' => $subject,

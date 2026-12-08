@@ -8,6 +8,7 @@ use App\Enums\DocumentEventType;
 use App\Enums\DocumentPriority;
 use App\Enums\DocumentRecipientStatus;
 use App\Enums\DocumentStatus;
+use App\Enums\OutgoingAuthorizationStatus;
 use App\Enums\RoleName;
 use App\Models\Document;
 use App\Models\DocumentFile;
@@ -15,6 +16,7 @@ use App\Models\DocumentRecipient;
 use App\Models\DocumentType;
 use App\Models\OrganizationalUnit;
 use App\Models\User;
+use App\Services\CorrelativeReservationService;
 use Database\Seeders\AuthorizationSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DocumentTypeSeeder;
@@ -66,16 +68,23 @@ class ProjectAcceptanceTest extends TestCase
         $users = $this->acceptanceUsers($origin);
         $destinationHead = $this->user(RoleName::CAREER_HEAD, $destination, 'Destino de Prueba');
 
-        $this->actingAs($users['secretary'])->post(route('documents.store'), [
-            'document_type_id' => DocumentType::query()->where('code', 'informe')->sole()->id,
+        $informe = DocumentType::query()->where('code', 'informe')->sole();
+        $this->actingAs($users['secretary'])->post(route('correlatives.reserve'), [
+            'document_type' => $informe->public_id,
+        ])->assertRedirect();
+
+        $document = Document::query()->where('created_by', $users['secretary']->id)->latest('id')->firstOrFail();
+
+        $this->actingAs($users['secretary'])->put(route('documents.update', $document), [
+            'document_type_id' => $informe->id,
             'subject' => 'Flujo integral de aceptación',
             'description' => 'Datos ficticios para validar el cierre técnico.',
             'priority' => DocumentPriority::IMPORTANT->value,
             'confidentiality' => DocumentConfidentiality::NORMAL->value,
             'due_at' => now()->addDays(5)->toDateString(),
+            'lock_version' => $document->lock_version,
         ])->assertRedirect();
-
-        $document = Document::query()->where('subject', 'Flujo integral de aceptación')->sole();
+        $document->refresh();
 
         $this->actingAs($users['secretary'])->post(route('documents.recipients.store', $document), [
             'recipient_type' => 'unit',
@@ -318,22 +327,24 @@ class ProjectAcceptanceTest extends TestCase
             'type' => 'career',
             'name' => $name,
             'acronym' => $acronym,
+            'correlative_prefix' => 'FT C.'.$acronym.'.',
             'is_active' => true,
         ]);
     }
 
     private function draft(User $creator, OrganizationalUnit $origin, string $subject): Document
     {
-        return Document::query()->create([
-            'document_type_id' => DocumentType::query()->where('code', 'informe')->sole()->id,
+        $document = app(CorrelativeReservationService::class)->reserve(
+            $creator,
+            DocumentType::query()->where('code', 'informe')->sole(),
+        );
+        $document->forceFill([
             'origin_unit_id' => $origin->id,
-            'created_by' => $creator->id,
             'subject' => $subject,
-            'general_status' => DocumentStatus::DRAFT,
-            'priority' => DocumentPriority::NORMAL,
-            'confidentiality' => DocumentConfidentiality::NORMAL,
-            'lock_version' => 0,
-        ]);
+            'authorization_status' => OutgoingAuthorizationStatus::NOT_REQUIRED,
+        ])->save();
+
+        return $document->refresh();
     }
 
     private function send(User $actor, Document $document): void
